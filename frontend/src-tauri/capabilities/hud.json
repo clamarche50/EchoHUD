@@ -1,0 +1,6 @@
+{
+  "identifier": "hud",
+  "description": "Local HUD event listener",
+  "windows": ["hud"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

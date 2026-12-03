@@ -1,0 +1,57 @@
+name: Desktop installers
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, bundle: nsis, artifact: "nsis/*.exe" }
+          - { os: macos-latest, bundle: dmg, artifact: "dmg/*.dmg" }
+          - { os: ubuntu-22.04, bundle: deb, artifact: "deb/*.deb" }
+    runs-on: ${{ matrix.os }}
+    env:
+      ECHOHUD_GOOGLE_CLIENT_ID: ${{ vars.ECHOHUD_GOOGLE_CLIENT_ID }}
+      ECHOHUD_GOOGLE_CLIENT_SECRET: ${{ secrets.ECHOHUD_GOOGLE_CLIENT_SECRET }}
+      ECHOHUD_OUTLOOK_CLIENT_ID: ${{ vars.ECHOHUD_OUTLOOK_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libportaudio2 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev zstd
+      - name: Stage locked backend with portable Python
+        run: uv run --no-project --python 3.12 scripts/stage_desktop.py
+      - name: Check relocated backend imports
+        run: uv run --no-project --python 3.12 scripts/check_desktop.py
+      - working-directory: frontend
+        run: npm ci
+      - name: Configure macOS publisher signing when supplied
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [[ -n "${!name}" ]]; then printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"; fi
+          done
+      - working-directory: frontend
+        run: npm run tauri build -- --config src-tauri/tauri.desktop.conf.json --bundles ${{ matrix.bundle }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EchoHUD-${{ matrix.bundle }}
+          path: frontend/src-tauri/target/release/bundle/${{ matrix.artifact }}
+          if-no-files-found: error
+          compression-level: 0
+

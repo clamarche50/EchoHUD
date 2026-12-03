@@ -1,0 +1,56 @@
+import asyncio
+from contextlib import suppress
+from pathlib import Path
+from threading import Lock
+
+import torch
+from faster_whisper import WhisperModel
+from faster_whisper.utils import download_model
+from huggingface_hub.errors import LocalEntryNotFoundError
+
+from echo_backend.audio.capture import PCM
+from echo_backend.config import CACHE_DIR, Speech
+
+
+class Transcriber:
+    def __init__(self, settings: Speech) -> None:
+        self.settings = settings
+        self.model: WhisperModel | None = None
+        self.lock = Lock()
+
+    def _weights(self) -> str:
+        requested = self.settings.stt_model
+        directory = Path(requested).expanduser()
+        if directory.is_dir():
+            return str(directory)
+        cache = str(CACHE_DIR / "whisper")
+        with suppress(LocalEntryNotFoundError):
+            local = Path(download_model(requested, cache_dir=cache, local_files_only=True))
+            if (local / "model.bin").is_file() and (local / "tokenizer.json").is_file():
+                return str(local)
+        return str(download_model(requested, cache_dir=cache))
+
+    def _transcribe(self, audio: PCM) -> str:
+        with self.lock:
+            # CTranslate2 supports CPU and CUDA. Apple Silicon uses its CPU backend.
+            devices = ["cuda", "cpu"] if torch.cuda.is_available() else ["cpu"]
+            for device in devices:
+                compute = "int8" if device == "cpu" else self.settings.stt_compute_type
+                try:
+                    if self.model is None:
+                        self.model = WhisperModel(
+                            self._weights(),
+                            device=device,
+                            compute_type="float16" if compute == "auto" else compute,
+                            download_root=str(CACHE_DIR / "whisper"),
+                        )
+                    segments, _ = self.model.transcribe(audio, beam_size=1)
+                    return " ".join(s.text.strip() for s in segments).strip()
+                except (RuntimeError, ValueError):
+                    self.model = None
+                    if device == "cpu":
+                        raise
+            raise RuntimeError("No transcription backend available")
+
+    async def transcribe(self, audio: PCM) -> str:
+        return await asyncio.to_thread(self._transcribe, audio)

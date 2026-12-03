@@ -1,0 +1,69 @@
+"""Launch Google Chrome with a validated web URL using the platform installation."""
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def chrome_executable() -> str:
+    if sys.platform == "win32":
+        import winreg
+
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(
+                    hive, r"Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
+                ) as key:
+                    value, _ = winreg.QueryValueEx(key, "")
+                if Path(value).is_file():
+                    return str(value)
+            except OSError:
+                continue
+        for name in ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)"):
+            if root := os.getenv(name):
+                path = Path(root, "Google/Chrome/Application/chrome.exe")
+                if path.is_file():
+                    return str(path)
+    if sys.platform == "darwin":
+        return "/usr/bin/open"
+    for name in (
+        "google-chrome",
+        "google-chrome-stable",
+        "chrome.exe" if sys.platform == "win32" else "google-chrome-beta",
+    ):
+        if executable := shutil.which(name):
+            return executable
+    raise ValueError("Google Chrome could not be found on this computer.")
+
+
+def open_chrome(url: str = "", new_window: bool = False) -> str:
+    """Open a blank Chrome tab, or an HTTP(S) site. Set new_window for a separate window."""
+    target = url.strip() or "chrome://newtab/"
+    if url.strip():
+        if "://" not in target:
+            target = "https://" + target
+        parsed = urlsplit(target)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or any(c.isspace() or ord(c) < 32 or c == chr(92) for c in target)
+            or parsed.hostname.startswith("-")
+        ):
+            raise ValueError("Provide an HTTP or HTTPS website address.")
+        # Validate the port before handing the URL to Chrome.
+        _ = parsed.port
+    exe = chrome_executable()
+    if sys.platform == "darwin":
+        # LaunchServices resolves Chrome even when installed outside /Applications.
+        command = [exe, "-a", "Google Chrome", target]
+        if new_window:
+            command = [exe, "-na", "Google Chrome", "--args", "--new-window", target]
+        subprocess.run(command, check=True, timeout=10, capture_output=True)
+    else:
+        subprocess.Popen([exe, *(["--new-window"] if new_window else []), target])
+    return "Opened " + (target if url.strip() else "a blank page") + " in Google Chrome."

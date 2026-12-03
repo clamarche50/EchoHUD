@@ -1,0 +1,52 @@
+name: EchoHUD checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Linux audio and Tauri system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libportaudio2 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: macOS audio library
+        if: runner.os == 'macOS'
+        run: brew list portaudio || brew install portaudio
+      - name: Install Python dependencies
+        working-directory: backend
+        run: uv sync --locked --dev --python 3.12
+      - name: Lint
+        working-directory: backend
+        run: uv run --locked ruff check .
+      - name: Type check
+        working-directory: backend
+        run: uv run --locked mypy src
+      - name: Test
+        working-directory: backend
+        run: uv run --locked pytest
+      - name: Install HUD dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build HUD
+        working-directory: frontend
+        run: npm run build
+      - name: Compile native shell
+        working-directory: frontend/src-tauri
+        run: cargo check --locked
+

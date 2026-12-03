@@ -1,0 +1,45 @@
+# Optional named workspaces. Paths beginning with ~ resolve against your home directory.
+# projects:
+#   Website:
+#     directory: "~/Projects/website"
+#     check: ["npm", "test"]
+#     editor: ["code", "."]
+#     terminal: []  # Platform default, or an executable and its arguments
+#     documents: ["README.md"]
+#     base_branch: "main"
+#     layout: "Writing"  # A window layout previously saved in EchoHUD
+
+server:
+  host: "127.0.0.1"
+  port: 8765
+
+audio:
+  sample_rate: 16000
+  block_size: 512
+  input_device: null   # null = system default microphone
+  output_device: null  # null = system default speaker
+  barge_in_enabled: true
+  barge_in_rms_threshold: 0.045
+
+wake_word:
+  model: "hey_jarvis"  # Built-in openwakeword model or path to custom .onnx
+  threshold: 0.5
+  vad_threshold: 0.5
+  speech_start_timeout_sec: 5.0  # Time to begin a request after waking or choosing Listen Now
+  silence_hangover_sec: 1.2
+
+speech:
+  stt_model: "distil-small.en"
+  stt_compute_type: "auto" # auto | float16 | int8
+  tts_voice: "af_heart"
+  tts_speed: 1.05
+
+agent:
+  ollama_base_url: "http://127.0.0.1:11434"
+  llm_model: "qwen3.5:9b"
+  temperature: 0.3
+  system_prompt: >
+    You are EchoHUD, a concise, sharp local desktop voice assistant.
+    Keep spoken responses brief, natural, and free of markdown formatting
+    unless the user asks for detailed technical output.
+  confirm_destructive_tools: true

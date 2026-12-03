@@ -1,0 +1,261 @@
+@font-face {
+  font-family: Inter;
+  src: local("Inter");
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --signal: #8fabb3;
+  font:
+    13px Inter,
+    system-ui,
+    sans-serif;
+  color: #eaf2f0;
+  background: transparent;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  padding: 4px;
+  width: 100%;
+  margin: auto;
+}
+.pill,
+section#trace,
+section#approval,
+dialog {
+  background: #121b20;
+  border: 1px solid #36464c;
+  border-radius: 18px;
+}
+.pill {
+  height: 110px;
+  padding: 9px 15px;
+  background: linear-gradient(115deg, #1c2c30, #131c22 75%);
+}
+header,
+footer,
+.ticker,
+li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  height: 22px;
+}
+header strong {
+  font-size: 14px;
+  letter-spacing: -0.5px;
+}
+strong span {
+  color: #a5bcbd;
+  font-weight: 450;
+}
+#state {
+  font:
+    10px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--signal);
+  margin-left: auto;
+}
+button {
+  border: 1px solid #456068;
+  border-radius: 7px;
+  background: #25353a;
+  color: inherit;
+  cursor: pointer;
+  padding: 5px 10px;
+  font: inherit;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #85edcd;
+  outline-offset: 2px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#settings,
+#close {
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  padding: 1px 4px;
+}
+#trace-toggle {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+canvas {
+  height: 41px;
+  width: 100%;
+  display: block;
+  color: var(--signal);
+  transition: color 0.24s;
+}
+.ticker {
+  border-top: 1px solid #344246;
+  padding-top: 7px;
+  font:
+    11px ui-monospace,
+    monospace;
+  color: #c4d2d4;
+}
+.ticker i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--signal);
+}
+.running i {
+  animation: pulse 1.3s ease-in-out infinite;
+}
+.ticker b {
+  margin-left: auto;
+  color: #8ca2a4;
+}
+#activity {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ticker small,
+li small {
+  color: #92a6aa;
+}
+section#trace,
+section#approval {
+  padding: 12px 16px;
+  margin-top: 4px;
+  border-radius: 12px;
+}
+h2 {
+  font-size: 13px;
+  margin: 0;
+}
+ol {
+  padding: 0;
+  margin: 7px 0;
+}
+li {
+  justify-content: space-between;
+  font:
+    11px/1.8 ui-monospace,
+    monospace;
+}
+p {
+  font-size: 12px;
+  color: #b9cccd;
+  overflow-wrap: anywhere;
+}
+#summary {
+  max-height: 170px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+#transcript {
+  min-block-size: 4.5em;
+  max-block-size: 25rem;
+  white-space: pre-wrap;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 6px 0 12px;
+  color: #e1efec;
+  overflow: auto;
+}
+#cards article {
+  margin-block-start: 4px;
+  padding: 14px 16px;
+  background: #152126;
+  border: 1px solid #36464c;
+  border-radius: 12px;
+}
+#cards p, #cards textarea {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 14px;
+  max-block-size: 17rem;
+  overflow: auto;
+}
+#cards textarea {
+  width: 100%;
+  min-height: 10rem;
+  field-sizing: content;
+  color: inherit;
+  background: #10181b;
+  border: 1px solid #456068;
+  margin-block: 8px;
+  padding: 8px;
+}
+#cards button { margin: 3px 6px 0 0; }
+dialog {
+  padding: 16px;
+  width: calc(100% - 20px);
+  max-width: 355px;
+}
+dialog::backdrop {
+  background: #10181bc9;
+}
+dialog header,
+footer {
+  justify-content: space-between;
+}
+label {
+  display: block;
+  font-size: 12px;
+  margin: 13px 0;
+}
+input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  accent-color: #8de3c9;
+}
+input:not([type="range"]) {
+  padding: 6px 9px;
+  background: #0c1519;
+  border: 1px solid #415258;
+  border-radius: 6px;
+  color: inherit;
+}
+#save,
+#approve {
+  background: #9be5cb;
+  color: #132821;
+}
+output {
+  float: right;
+  font-family: monospace;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#calendars {
+  border: 1px solid #36464c;
+  border-radius: 7px;
+  margin: 12px 0;
+  padding: 8px;
+}
+#calendars button { margin: 3px 4px 3px 0; }
+#calendar-status:empty { display: none; }
