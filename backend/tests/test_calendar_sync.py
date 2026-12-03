@@ -17,6 +17,24 @@ from echo_backend.tools.system_tools import Timers
 from tests.test_agent_tools import ScriptedModel
 
 
+def test_video_meeting_uses_local_wall_clock(monkeypatch):
+    from datetime import date
+
+    from echo_backend.agent import graph
+
+    monkeypatch.setattr(graph, "get_localzone", lambda: ZoneInfo("America/Toronto"))
+    prompt = "Schedule a Teams review tomorrow from 2 PM to 2:30 PM and invite sam@example.org"
+    result = graph.local_meeting_range(prompt, date(2026, 12, 3))
+    assert result and [t.isoformat() for t in result] == [
+        "2026-12-04T14:00:00-05:00",
+        "2026-12-04T14:30:00-05:00",
+    ]
+    assert (
+        graph.local_meeting_range(prompt.replace("and invite", "UTC and invite"), date.today())
+        is None
+    )
+
+
 @pytest.mark.parametrize(
     ("zone", "stamp", "expected"),
     [

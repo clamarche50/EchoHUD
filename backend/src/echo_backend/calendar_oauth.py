@@ -240,9 +240,17 @@ async def events(
             return
 
 
+class MeetingRejected(ValueError):
+    """The provider did not create an event."""
+
+
 async def calendar_api(client: httpx.AsyncClient, provider: str, payload: dict[str, str]) -> str:
     action = payload["action"]
     if action == "create":
+        meeting = payload.get("meeting")
+        guests = payload.get("attendees", "").split(",") if payload.get("attendees") else []
+        params: dict[str, str] = {}
+        body: dict[str, Any]
         if provider == "google":
             url = GOOGLE_EVENTS
             body = {
@@ -250,6 +258,17 @@ async def calendar_api(client: httpx.AsyncClient, provider: str, payload: dict[s
                 "summary": payload["title"],
                 **{k: {"dateTime": payload[k]} for k in ("start", "end")},
             }
+            if meeting:
+                params["conferenceDataVersion"] = "1"
+                body["conferenceData"] = {
+                    "createRequest": {
+                        "requestId": payload["id"],
+                        "conferenceSolutionKey": {"type": "hangoutsMeet"},
+                    }
+                }
+                if guests:
+                    params["sendUpdates"] = "all"
+                    body["attendees"] = [{"email": email} for email in guests]
         else:
             url = GRAPH + "/events"
             body = {
@@ -266,9 +285,52 @@ async def calendar_api(client: httpx.AsyncClient, provider: str, payload: dict[s
                     for k in ("start", "end")
                 },
             }
-        response = await client.post(url, json=body)
+            if meeting:
+                try:
+                    capability = await client.get(
+                        GRAPH + "/calendar", params={"$select": "allowedOnlineMeetingProviders"}
+                    )
+                    capability.raise_for_status()
+                except httpx.HTTPError as exc:
+                    raise MeetingRejected(
+                        "Could not verify Teams support. No meeting was created."
+                    ) from exc
+                if "teamsForBusiness" not in capability.json().get(
+                    "allowedOnlineMeetingProviders", []
+                ):
+                    raise MeetingRejected("This Outlook calendar does not support Teams meetings.")
+                body.update(isOnlineMeeting=True, onlineMeetingProvider="teamsForBusiness")
+                body["attendees"] = [
+                    {"emailAddress": {"address": email}, "type": "required"} for email in guests
+                ]
+        response = await client.post(url, params=params, json=body)
+        if meeting and response.status_code in (400, 401, 403, 404, 422, 429):
+            raise MeetingRejected(
+                f"{provider.title()} declined the meeting request (HTTP {response.status_code}). "
+                "Check calendar access and conferencing availability."
+            )
         response.raise_for_status()
-        return str(response.json()["id"])
+        event = response.json()
+        event_id = str(event["id"])
+        if meeting:
+            conference = event.get("conferenceData") or {}
+            link = event.get("hangoutLink") or (event.get("onlineMeeting") or {}).get("joinUrl")
+            if not link:
+                link = next(
+                    (
+                        p.get("uri")
+                        for p in conference.get("entryPoints", [])
+                        if p.get("entryPointType") == "video"
+                    ),
+                    None,
+                )
+            if link:
+                return f"Join: {link}"
+            status = conference.get("createRequest", {}).get("status", {}).get("statusCode")
+            if status == "pending":
+                return "Google Meet is preparing the link. Check the saved calendar event."
+            return "The event was saved without a confirmed join link. Check the calendar event."
+        return event_id
     if action not in ("list", "next_meeting"):
         raise ValueError("Unknown calendar action")
     now = datetime.now(UTC)

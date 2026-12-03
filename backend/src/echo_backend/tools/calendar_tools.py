@@ -2,12 +2,14 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Literal
 from uuid import uuid4
 
 import httpx
@@ -15,7 +17,7 @@ from defusedxml import ElementTree
 from filelock import FileLock
 from icalendar import Calendar, Event
 
-from echo_backend import calendar_accounts
+from echo_backend import calendar_accounts, calendar_oauth
 from echo_backend.calendar_display import calendar_row, calendar_time
 from echo_backend.config import DATA_DIR
 
@@ -24,14 +26,60 @@ approved_accounts: ContextVar[tuple[calendar_accounts.Account, ...] | None] = Co
 )
 
 
+Meeting = Literal["teams", "google_meet"]
+MEETINGS = {"teams": ("outlook", "Teams"), "google_meet": ("google", "Google Meet")}
+
+
+def meeting_target(
+    accounts: tuple[calendar_accounts.Account, ...],
+    meeting: Meeting | None,
+    attendees: list[str] | None,
+) -> tuple[tuple[calendar_accounts.Account, ...], tuple[str, ...]]:
+    if meeting is None:
+        if attendees:
+            raise CalendarWriteError("Choose Teams or Google Meet to send invitations.")
+        return accounts, ()
+    if meeting not in MEETINGS:
+        raise CalendarWriteError("Choose Teams or Google Meet.")
+    provider, name = MEETINGS[meeting]
+    selected = tuple(a for a in accounts if a.provider == provider and a.kind == "oauth")
+    if len(selected) != 1:
+        raise CalendarWriteError(
+            f"Connect {provider.title()} using browser sign-in to schedule {name}."
+        )
+    if attendees is not None and not isinstance(attendees, list):
+        raise CalendarWriteError("Supply invitees as individual email addresses.")
+    guests = set()
+    for address in attendees or []:
+        if not isinstance(address, str) or not re.fullmatch(
+            r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+", address.strip(), re.ASCII
+        ):
+            raise CalendarWriteError("Supply a complete email address for each invitee.")
+        guests.add(address.strip().lower())
+    return selected, tuple(sorted(guests))
+
+
 def preview(
-    title: str, start: str, end: str, accounts: tuple[calendar_accounts.Account, ...]
+    title: str,
+    start: str,
+    end: str,
+    accounts: tuple[calendar_accounts.Account, ...],
+    meeting: Meeting | None = None,
+    attendees: list[str] | None = None,
 ) -> str:
     begin, finish = event_times(start, end)
+    accounts, guests = meeting_target(accounts, meeting, attendees)
     target = ", ".join(a.label for a in accounts) or (
         "Configured CalDAV calendar" if os.environ.get("ECHOHUD_CALDAV_URL") else str(local_file())
     )
-    return f"{title}\nFrom {calendar_time(begin)}\nUntil {calendar_time(finish)}\nAdd to {target}"
+    summary = (
+        f"{title}\nFrom {calendar_time(begin)}\nUntil {calendar_time(finish)}\nAdd to {target}"
+    )
+    if meeting:
+        summary += (
+            f"\nCreate {MEETINGS[meeting][1]} link. Invite: {', '.join(guests) or 'no guests'}"
+        )
+    return summary
 
 
 def event_times(start: str, end: str) -> tuple[datetime, datetime]:
@@ -163,7 +211,12 @@ def reconcile_write(attempt: str, present: bool) -> None:
 
 
 async def linked_create(
-    linked: tuple[calendar_accounts.Account, ...], title: str, begin: datetime, finish: datetime
+    linked: tuple[calendar_accounts.Account, ...],
+    title: str,
+    begin: datetime,
+    finish: datetime,
+    meeting: Meeting | None = None,
+    guests: tuple[str, ...] = (),
 ) -> str:
     outcomes = []
     uncertain = False
@@ -178,6 +231,8 @@ async def linked_create(
                 begin.astimezone(UTC).isoformat(),
                 finish.astimezone(UTC).isoformat(),
             ]
+            if meeting:
+                identity.extend([meeting, *guests])
             intent = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
             row = db.execute(
                 "SELECT attempt,confirmed FROM writes WHERE intent=?", (intent,)
@@ -198,14 +253,22 @@ async def linked_create(
                     "start": begin.isoformat(),
                     "end": finish.isoformat(),
                 }
+                if meeting:
+                    payload.update(meeting=meeting, attendees=",".join(guests))
                 try:
                     receipt = await calendar_accounts.request(account, payload)
+                except calendar_oauth.MeetingRejected as exc:
+                    with db:
+                        db.execute("DELETE FROM writes WHERE intent=?", (intent,))
+                    raise CalendarWriteError(str(exc)) from exc
                 except Exception:
                     receipt = ""
                 if receipt:
                     with db:
                         db.execute("UPDATE writes SET confirmed=1 WHERE intent=?", (intent,))
                     outcomes.append(f"Saved to {account.label}.")
+                    if meeting:
+                        outcomes.append(receipt)
                     continue
             uncertain = True
             outcomes.append(
@@ -218,15 +281,24 @@ async def linked_create(
     return message
 
 
-async def calendar_create(title: str, start: str, end: str) -> str:
-    """Create an event using ISO 8601 start and end times with explicit UTC offsets."""
+async def calendar_create(
+    title: str,
+    start: str,
+    end: str,
+    meeting: Meeting | None = None,
+    attendees: list[str] | None = None,
+) -> str:
+    """Schedule an appointment or an online meeting using ISO times with UTC offsets.
+    For Teams set meeting=teams; for Google Meet use google_meet. Supply invitees' emails.
+    """
     begin, finish = event_times(start, end)
     linked = calendar_accounts.accounts()
     approved = approved_accounts.get()
     if (linked or approved is not None) and approved != linked:
         raise CalendarWriteError("Calendar connections changed. Request a new approval.")
-    if linked:
-        return await linked_create(linked, title, begin, finish)
+    targets, guests = meeting_target(linked, meeting, attendees)
+    if targets:
+        return await linked_create(targets, title, begin, finish, meeting, guests)
     uid = str(uuid4())
     event = Event()
     for key, value in (

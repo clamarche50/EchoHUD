@@ -174,3 +174,37 @@ def test_null_wind_and_calm_are_distinct():
     result = weather.describe(row, units)
     assert "0 °C" in result and "wind 0 km/h" in result and "gusts unavailable" in result
     assert "from N " not in result
+
+
+async def test_forecast_limit_uses_cached_backup_and_respects_retry_after(monkeypatch):
+    from datetime import UTC, datetime
+
+    seen = []
+
+    def respond(request):
+        seen.append(request.url.host)
+        if str(request.url).startswith(weather.FORECAST):
+            return httpx.Response(429, headers={"Retry-After": "3600"})
+        assert str(request.url).startswith(weather.MET_FORECAST)
+        assert "EchoHUD" in request.headers["User-Agent"]
+        sample = {
+            "time": datetime.now(UTC).isoformat(),
+            "data": {
+                "instant": {
+                    "details": {"air_temperature": 4, "wind_speed": 10, "wind_from_direction": 270}
+                },
+                "next_1_hours": {"summary": {"symbol_code": "cloudy"}},
+            },
+        }
+        return httpx.Response(200, json={"properties": {"timeseries": [sample]}})
+
+    monkeypatch.setattr(weather, "_forecast_retry_at", 0)
+    monkeypatch.setattr(weather, "_met_cache", {})
+    monkeypatch.setattr(
+        httpx, "AsyncClient", partial(httpx.AsyncClient, transport=httpx.MockTransport(respond))
+    )
+    first = await weather.weather_forecast("46.81,-71.21")
+    second = await weather.weather_forecast("46.81,-71.21", units="fahrenheit")
+    assert "MET Norway" in first and "36.0 km/h from W" in first
+    assert "22.4 mph from W" in second and "39.2 °F" in second
+    assert seen == ["api.open-meteo.com", "api.met.no"]

@@ -23,6 +23,8 @@ let pending = "",
 const main = el("main"), cards = el("#cards");
 let lastSize = "";
 let keepCollapsed = false;
+let startupMessage = "";
+let backendWasOnline = false;
 let backendPid: number | undefined;
 let selectionApproval = false;
 async function allowSourceFocus(): Promise<void> {
@@ -89,7 +91,11 @@ function controls(online: boolean): void {
 }
 const client = new Client(
   (event) => {
-    if (!connected) { controls(true); if (dialog.open) client.send("calendar_account", {action: "status"}); }
+    if (!connected) {
+      backendWasOnline = true;
+      controls(true);
+      if (dialog.open) client.send("calendar_account", {action: "status"});
+    }
     switch (event.type) {
       case "calendars":
         el<HTMLFieldSetElement>("#calendars").disabled = event.busy;
@@ -170,7 +176,7 @@ const client = new Client(
     approval.hidden = true;
     resize();
     el("#state").textContent = "OFFLINE";
-    el("#activity").textContent = "Reconnecting to backend";
+    el("#activity").textContent = (!backendWasOnline && startupMessage) || "Reconnecting to backend";
   },
 );
 toggle.onclick = () => {
@@ -217,9 +223,10 @@ if (isTauri()) {
 controls(false);
 if (isTauri()) {
   const refreshStartup = async () => {
-    if (connected) return;
+    if (backendWasOnline) return;
     const status = await invoke<string>("startup_status").catch(() => "");
-    if (!connected && status) {
+    if (!backendWasOnline && status) {
+      startupMessage = status;
       el("#activity").textContent = status;
       el("#activity").title = status;
     }

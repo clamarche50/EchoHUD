@@ -179,7 +179,22 @@ def main() -> None:
     shutdown = threading.Event()
 
     def watch_parent() -> None:
-        sys.stdin.buffer.read(1)
+        if sys.platform == "win32":
+            # A blocking pipe read can deadlock Windows native-library initialization.
+            import _winapi
+
+            try:
+                parent = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, os.getppid())
+            except OSError as exc:
+                if exc.winerror != 87:  # Parent already exited.
+                    raise
+            else:
+                try:
+                    _winapi.WaitForSingleObject(parent, _winapi.INFINITE)
+                finally:
+                    _winapi.CloseHandle(parent)
+        else:
+            sys.stdin.buffer.read(1)
         shutdown.set()
         # Interrupt slow model transfers when the HUD closes.
         import _thread

@@ -17,6 +17,7 @@ from langchain_ollama import ChatOllama
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from ollama import ResponseError
+from tzlocal import get_localzone
 
 from echo_backend import calendar_accounts
 from echo_backend.agent.paper_context import CONTEXT_TURNS, paper_list, resolve_paper
@@ -243,6 +244,40 @@ def calendar_date_issue(prompt: str, args: Mapping[str, Any], today: date) -> st
     return None
 
 
+def local_meeting_range(prompt: str, today: date) -> tuple[datetime, datetime] | None:
+    # Only infer a local range for the common, unqualified relative-day phrasing.
+    if not re.search(r"\b(teams|google meet)\b", prompt, re.I):
+        return None
+    clock = r"(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)"
+    match = re.search(
+        rf"\b(today|tomorrow|day after tomorrow)\s+from\s+{clock}\s+to\s+{clock}"
+        r"(?=\s*(?:[.!?]?$|(?:and\s+)?invite\b))",
+        prompt,
+        re.I,
+    )
+    if not match or re.search(
+        r"\b(?:time\s*zone|time in|time|UTC|GMT|[ECMP][SD]T)\b", prompt, re.I
+    ):
+        return None
+    day, h1, m1, a1, h2, m2, a2 = match.groups()
+    target = today + timedelta(
+        days={"today": 0, "tomorrow": 1, "day after tomorrow": 2}[day.lower()]
+    )
+
+    def stamp(h: str, m: str | None, period: str) -> datetime:
+        return datetime(
+            target.year,
+            target.month,
+            target.day,
+            int(h) % 12 + 12 * (period.lower() == "pm"),
+            int(m or 0),
+            tzinfo=get_localzone(),
+        )
+
+    begin, finish = stamp(h1, m1, a1), stamp(h2, m2, a2)
+    return (begin, finish) if begin < finish else None
+
+
 def selection_rewrite(prompt: str) -> bool:
     request = prompt.strip().casefold().rstrip(".!?")
     return bool(
@@ -277,7 +312,17 @@ async def run_turn(
         f" The user's local time is {now.isoformat(timespec='minutes')} ({now.tzname()})."
         " Resolve relative calendar dates from this time. Report the saved date, time,"
         " and destination from the tool result. Only claim a write after a successful tool call."
+        " Use calendar_create with meeting=teams or google_meet for video meetings. If the"
+        " platform is unclear, ask which one. Use only invitee addresses supplied by the user;"
+        " ask for missing addresses if guests are named. Never invent an address or join link."
     )
+    local_range = local_meeting_range(prompt, now.date())
+    if local_range:
+        begin, finish = local_range
+        calendar_context += (
+            f" For this request use start={begin.isoformat()} and end={finish.isoformat()}"
+            " unless the user explicitly specified a different time zone."
+        )
 
     async def invoke(
         runnable: Runnable[Any, BaseMessage],
@@ -382,7 +427,8 @@ async def run_turn(
                     else "Estimate this device's location from its public IP with ipwho.is."
                 )
                 approval_summary = (
-                    f"{locator} Get the forecast and wind from Open-Meteo.\n{safe_args(args)}"
+                    f"{locator} Send coordinates to Open-Meteo for the forecast, or to "
+                    f"MET Norway if Open-Meteo is rate-limited.\n{safe_args(args)}"
                 )
             if call["name"] == "arxiv_paper_details":
                 approval_summary = (
@@ -400,6 +446,16 @@ async def run_turn(
                 result = issue
             elif call["name"] == "calendar_create":
                 try:
+                    if (
+                        args.get("meeting")
+                        and local_range
+                        and calendar_tools.event_times(args.get("start", ""), args.get("end", ""))
+                        != local_range
+                    ):
+                        raise calendar_tools.CalendarWriteError(
+                            "The proposed meeting time differs from the requested local time. "
+                            "Please confirm the date, start, end and time zone."
+                        )
                     destinations = calendar_accounts.accounts()
                     summary = calendar_tools.preview(**args, accounts=destinations)
                     if await gate.ask(call["name"], args, summary=summary):

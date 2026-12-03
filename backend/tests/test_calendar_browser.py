@@ -100,6 +100,87 @@ async def test_graph_paged_meeting_lookup():
     assert len(calls) == 2
 
 
+@pytest.mark.parametrize("meeting", ["teams", "google_meet"])
+async def test_schedule_meeting_single_organizer_and_invitation(monkeypatch, tmp_path, meeting):
+    from echo_backend.tools import calendar_tools as tools
+
+    linked = tuple(accounts.Account(p, p, p, "oauth") for p in ("google", "outlook"))
+    monkeypatch.setattr(accounts, "accounts", lambda: linked)
+    monkeypatch.setattr(tools, "DATA_DIR", tmp_path)
+    posted = []
+    join = "https://example.org/join"
+
+    def api(request):
+        if request.method == "GET":
+            assert meeting == "teams" and request.url.path.endswith("/me/calendar")
+            return httpx.Response(200, json={"allowedOnlineMeetingProviders": ["teamsForBusiness"]})
+        body = json.loads(request.content)
+        posted.append(body)
+        if meeting == "teams":
+            assert request.url.host == "graph.microsoft.com"
+            assert body["onlineMeetingProvider"] == "teamsForBusiness" and body["isOnlineMeeting"]
+            assert body["attendees"] == [
+                {"emailAddress": {"address": "sam@example.org"}, "type": "required"}
+            ]
+            result = {"onlineMeeting": {"joinUrl": join}}
+        else:
+            assert request.url.host == "www.googleapis.com"
+            assert request.url.params["sendUpdates"] == "all"
+            assert request.url.params["conferenceDataVersion"] == "1"
+            assert body["conferenceData"]["createRequest"] == {
+                "conferenceSolutionKey": {"type": "hangoutsMeet"},
+                "requestId": body["id"],
+            }
+            assert body["attendees"] == [{"email": "sam@example.org"}]
+            result = {"hangoutLink": join}
+        return httpx.Response(201, json={"id": "saved", **result})
+
+    async def remote(account, payload):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as client:
+            return await oauth.calendar_api(client, account.provider, payload)
+
+    monkeypatch.setattr(accounts, "request", remote)
+    args = dict(
+        title="Review",
+        start="2027-01-04T13:00:00Z",
+        end="2027-01-04T14:00:00Z",
+        meeting=meeting,
+        attendees=["sam@example.org", "sam@example.org"],
+    )
+    preview = tools.preview(**args, accounts=linked)
+    assert "sam@example.org" in preview
+    with pytest.raises(tools.CalendarWriteError):
+        await tools.calendar_create(**args)
+    token = tools.approved_accounts.set(linked)
+    try:
+        assert join in await tools.calendar_create(**args)
+        assert "Already saved" in await tools.calendar_create(**args)
+    finally:
+        tools.approved_accounts.reset(token)
+    assert len(posted) == 1
+
+
+async def test_unsupported_teams_calendar_does_not_create_event():
+    def api(request):
+        assert request.method == "GET"
+        return httpx.Response(200, json={"allowedOnlineMeetingProviders": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as client:
+        with pytest.raises(oauth.MeetingRejected, match="does not support Teams"):
+            await oauth.calendar_api(
+                client,
+                "outlook",
+                dict(
+                    action="create",
+                    meeting="teams",
+                    title="Review",
+                    id="a" * 32,
+                    start="2027-01-04T13:00:00Z",
+                    end="2027-01-04T14:00:00Z",
+                ),
+            )
+
+
 def test_refresh_rotation_and_disconnect(monkeypatch, tmp_path):
     store = {}
     monkeypatch.setattr(accounts, "CONFIG_DIR", tmp_path)

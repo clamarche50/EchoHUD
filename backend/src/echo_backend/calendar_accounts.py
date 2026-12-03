@@ -206,6 +206,8 @@ async def request(account: Account, payload: dict[str, str]) -> str:
     if not raw:
         raise ValueError("Reconnect the calendar")
     settings = json.loads(raw)
+    if payload.get("meeting") and settings.get("type") != "oauth":
+        raise calendar_oauth.MeetingRejected("Reconnect this calendar using browser sign-in.")
     if settings.get("type") == "oauth":
         token = await asyncio.to_thread(access_token, account)
         async with httpx.AsyncClient(
