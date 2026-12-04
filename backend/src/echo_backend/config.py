@@ -1,4 +1,5 @@
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Literal
 
 import yaml
@@ -38,13 +39,32 @@ class WakeWord(Section):
 
 
 class Speech(Section):
-    stt_model: str = "distil-small.en"
+    stt_model: str = "large-v3-turbo"
+    stt_language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
     stt_compute_type: Literal["auto", "float16", "int8"] = "auto"
     tts_voice: str = "af_heart"
     tts_speed: float = Field(default=1.05, ge=0.5, le=2)
 
 
+RECOGNIZERS: dict[str, tuple[str, str | None]] = {
+    "english": ("distil-small.en", "en"),
+    "multilingual": ("large-v3-turbo", None),
+}
+
+
+def save_recognizer(mode: str) -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=CONFIG_DIR, mode="w", delete=False, encoding="ascii") as out:
+        out.write(mode)
+    temp = Path(out.name)
+    try:
+        temp.replace(CONFIG_DIR / "recognizer.txt")
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 class Agent(Section):
+    adaptive_thinking: bool = True
     ollama_base_url: str = "http://127.0.0.1:11434"
     llm_model: str = Field(default="qwen3.5:9b", min_length=1)
     temperature: float = Field(default=0.3, ge=0, le=2)
@@ -53,6 +73,7 @@ class Agent(Section):
 
 
 class Project(Section):
+    commands: dict[str, list[str]] = Field(default_factory=dict)
     directory: Path
     check: list[str] = Field(default_factory=list)
     editor: list[str] = Field(default_factory=lambda: ["code", "."])
@@ -63,6 +84,7 @@ class Project(Section):
 
 
 class Config(BaseSettings):
+    applications: dict[str, list[str]] = Field(default_factory=dict)
     model_config = SettingsConfigDict(env_prefix="ECHOHUD_")
 
     server: Server = Field(default_factory=Server)
@@ -75,7 +97,20 @@ class Config(BaseSettings):
 
 def load_config(path: Path | None = None) -> Config:
     path = path or CONFIG_DIR / "config.yaml"
-    if not path.exists():
-        return Config()
-    data = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
-    return Config.model_validate({} if data is None else data)
+    data = yaml.safe_load(path.read_text(encoding="utf-8-sig")) if path.exists() else None
+    # Older installers copied the English-only default into config.yaml.
+    # A language setting in a newer file makes that choice explicit.
+    speech = data.get("speech") if isinstance(data, dict) else None
+    if (
+        isinstance(speech, dict)
+        and speech.get("stt_model") == "distil-small.en"
+        and "stt_language" not in speech
+    ):
+        del speech["stt_model"]
+    config = Config() if data is None else Config.model_validate(data)
+    preference = path.with_name("recognizer.txt")
+    if preference.exists():
+        pair = RECOGNIZERS.get(preference.read_text(encoding="utf-8").strip())
+        if pair:
+            config.speech.stt_model, config.speech.stt_language = pair
+    return config

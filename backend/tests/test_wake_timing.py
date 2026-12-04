@@ -30,6 +30,20 @@ def wake(detector: vad_wake.VoiceDetector) -> None:
     assert result is not None and result.kind == "start"
 
 
+def test_barge_in_during_playback_keeps_user_speech(detector: vad_wake.VoiceDetector) -> None:
+    for _ in range(5):
+        assert detector.process(SPEECH, AssistantState.SPEAKING, 0.5, echo=True) is None
+    assert detector.process(SPEECH, AssistantState.SPEAKING, 0.01) is None
+    for _ in range(3):
+        assert detector.process(SPEECH, AssistantState.SPEAKING, 0.5) is None
+    for _ in range(7):
+        assert detector.process(QUIET, AssistantState.SPEAKING, 0.0) is None
+    end = detector.process(QUIET, AssistantState.SPEAKING, 0.0)
+    assert end and end.kind == "playback_command" and end.pcm is not None
+    assert np.count_nonzero(end.pcm) == 3 * 512
+    assert not detector.frames
+
+
 def test_late_start_after_wake_word_tail(detector: vad_wake.VoiceDetector) -> None:
     wake(detector)
     for frame in [SPEECH] * 4 + [QUIET] * 151:  # 4.96 seconds since waking

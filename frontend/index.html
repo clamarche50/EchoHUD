@@ -12,6 +12,7 @@
         <header>
           <strong>Echo<span>HUD</span></strong
           ><span id="state" role="status">Connecting</span>
+          <button id="minimize" aria-label="Minimize to tray" title="Minimize to tray" hidden>&minus;</button>
           <button id="settings" aria-label="Open settings" title="Settings">
             ⚙
           </button>
@@ -23,10 +24,10 @@
           title="Toggle execution trace"
         >
           <canvas aria-hidden="true"></canvas>
-          <span class="ticker"
-            ><i></i><span id="activity">Connecting to backend</span
-            ><small id="duration"></small><b aria-hidden="true">⌃</b></span
-          >
+          <span class="ticker">
+            <span class="badge"><i aria-hidden="true"></i><span id="activity">Connecting to backend</span></span>
+            <small id="duration"></small><b aria-hidden="true">⌃</b>
+          </span>
         </button>
       </section>
       <section id="trace" hidden aria-label="Recent steps">
@@ -38,7 +39,22 @@
       <section id="approval" hidden>
         <h2>Approve action?</h2>
         <p id="summary"></p>
-        <button id="deny">Deny</button> <button id="approve">Approve</button>
+        <div id="meeting-guests" hidden>
+          <h2>Invitees</h2>
+          <div id="guest-list"></div>
+          <form id="guest-form">
+            <input id="guest-email" type="email" required placeholder="Email address" aria-label="Guest email address">
+            <button aria-label="Add guest email">+</button>
+          </form>
+          <button id="contact-open">Browse contacts</button>
+          <div id="contact-picker" hidden>
+            <input type="search" id="contact-search" placeholder="Filter loaded contacts" aria-label="Filter loaded contacts">
+            <div id="contact-list"></div>
+            <button id="contact-more" hidden>Load more</button>
+          </div>
+          <p id="guest-status" role="status"></p>
+        </div>
+        <button id="deny">Cancel</button> <button id="approve">Approve</button>
       </section>
       <div id="cards" aria-label="Task results"></div>
     </main>
@@ -60,6 +76,13 @@
             step="0.01"
             value="0.5"
         /></label>
+        <label for="recognizer">Speech recognition
+          <select id="recognizer">
+            <option value="english">English only (faster)</option>
+            <option value="multilingual" selected>Multilingual (French and English)</option>
+            <option value="custom" hidden>Configured recognizer</option>
+          </select>
+        </label>
         <label for="model">Ollama model<input
             id="model"
             required

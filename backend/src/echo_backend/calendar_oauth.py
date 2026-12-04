@@ -23,8 +23,10 @@ MS_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0"
 AUTH = {"google": "https://accounts.google.com/o/oauth2/v2/auth", "outlook": MS_AUTH + "/authorize"}
 TOKEN = {"google": "https://oauth2.googleapis.com/token", "outlook": MS_AUTH + "/token"}
 SCOPES = {
-    "google": "https://www.googleapis.com/auth/calendar.events.owned email",
-    "outlook": "offline_access https://graph.microsoft.com/Calendars.ReadWrite",
+    "google": "https://www.googleapis.com/auth/calendar.events.owned email "
+    "https://www.googleapis.com/auth/contacts.readonly",
+    "outlook": "offline_access https://graph.microsoft.com/Calendars.ReadWrite "
+    "https://graph.microsoft.com/Contacts.Read",
 }
 
 
@@ -246,10 +248,47 @@ class MeetingRejected(ValueError):
 
 async def calendar_api(client: httpx.AsyncClient, provider: str, payload: dict[str, str]) -> str:
     action = payload["action"]
+    if action == "contacts":
+        cursor = payload.get("cursor", "")
+        if provider == "google":
+            params = {"personFields": "names,emailAddresses", "pageSize": "100"}
+            if cursor:
+                params["pageToken"] = cursor
+            response = await client.get(
+                "https://people.googleapis.com/v1/people/me/connections", params=params
+            )
+        elif cursor:
+            continuation = httpx.URL(cursor)
+            if continuation.scheme != "https" or continuation.host != "graph.microsoft.com":
+                raise ValueError("Invalid contact continuation")
+            response = await client.get(continuation)
+        else:
+            response = await client.get(
+                GRAPH + "/contacts", params={"$select": "displayName,emailAddresses", "$top": "100"}
+            )
+        response.raise_for_status()
+        page = response.json()
+        contacts = []
+        for person in page.get("connections" if provider == "google" else "value", []):
+            name = person.get("displayName") or (person.get("names") or [{}])[0].get(
+                "displayName", ""
+            )
+            for address in person.get("emailAddresses") or []:
+                email = address.get("value" if provider == "google" else "address")
+                if email:
+                    contacts.append({"name": name or email, "email": email})
+        return json.dumps(
+            {
+                "contacts": contacts,
+                "cursor": page.get(
+                    "nextPageToken" if provider == "google" else "@odata.nextLink", ""
+                ),
+            }
+        )
     if action == "create":
         meeting = payload.get("meeting")
         guests = payload.get("attendees", "").split(",") if payload.get("attendees") else []
-        params: dict[str, str] = {}
+        params = {}
         body: dict[str, Any]
         if provider == "google":
             url = GOOGLE_EVENTS

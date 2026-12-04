@@ -1,4 +1,7 @@
+import asyncio
 import json
+import math
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,6 +15,8 @@ from echo_backend.agent.memory import Notes
 from echo_backend.tools import calendar_tools, dev_tools, system_tools
 from echo_backend.tools.arxiv import arxiv_paper_details
 from echo_backend.tools.browser import open_chrome
+from echo_backend.tools.desktop import media_control, window_control
+from echo_backend.tools.policy import Risk, call_risk
 from echo_backend.tools.weather import weather_forecast
 from echo_backend.tools.workbench import Workbench
 
@@ -20,7 +25,69 @@ from echo_backend.tools.workbench import Workbench
 class Entry:
     tool: BaseTool
     requires_confirmation: bool
-    preview: Callable[[Mapping[str, object]], str | None] | None = None
+    preview: Callable[[Mapping[str, object]], str | None | Awaitable[str]] | None = None
+
+    def risk(self, args: Mapping[str, object]) -> Risk:
+        return call_risk(self.tool.name, args, self.requires_confirmation)
+
+
+ALIASES = {
+    "calendar_create": "book schedule appointment meeting teams meet",
+    "calendar_list": "agenda upcoming appointments schedule",
+    "read_clipboard": "paste copied clipboard summarize",
+    "write_clipboard": "copy clipboard",
+    "arxiv_search": "papers research publications",
+    "window_control": "close minimize focus window",
+    "media_control": "mute volume music playback pause skip louder quieter",
+    "run_dev_command": "tests pytest lint build script check project",
+    "git_diff_review": "review changes patch staged commit message",
+    "search_codebase": "architecture repo implementation function class definition",
+    "show_result": "code snippet diff table markdown detailed",
+    "system_stats": "cpu gpu ram processor utilization percentage storage battery uptime pc stats",
+    "open_google_maps": (
+        "maps pin place address navigate directions route driving walking phone "
+        "itinéraire trajet adresse pied voiture vélo épingle"
+    ),
+}
+
+
+def select_tools(prompt: str, registry: dict[str, Entry]) -> list[BaseTool]:
+    """Rank by inverse document frequency with extra weight for names and synonyms."""
+
+    def words(text: str) -> set[str]:
+        return set(re.findall(r"[^\W_]+", text.casefold())) - {
+            "the",
+            "a",
+            "of",
+            "an",
+            "and",
+            "to",
+            "in",
+            "for",
+            "with",
+            "my",
+            "can",
+            "you",
+            "is",
+            "this",
+            "or",
+        }
+
+    query = words(prompt)
+    names = {k: words(k + " " + ALIASES.get(k, "")) for k in registry}
+    docs = {k: names[k] | words(v.tool.description) for k, v in registry.items()}
+    weights = {w: math.log1p(len(docs) / (1 + sum(w in d for d in docs.values()))) for w in query}
+
+    def score(k: str) -> float:
+        return sum(weights[w] * (3 if w in names[k] else 1) for w in query & docs[k])
+
+    core = [
+        k
+        for k in ("active_window_title", "capture_screen_context", "ask_clarification")
+        if k in registry
+    ]
+    ranked = sorted((k for k in registry if k not in core), key=score, reverse=True)
+    return [registry[k].tool for k in [*core, *ranked[:6]]]
 
 
 class MCPServer(BaseModel):
@@ -38,7 +105,7 @@ async def build_registry(
     def register(
         tool: BaseTool,
         confirm: bool,
-        preview: Callable[[Mapping[str, object]], str | None] | None = None,
+        preview: Callable[[Mapping[str, object]], str | None | Awaitable[str]] | None = None,
     ) -> None:
         if tool.name in entries:
             raise ValueError(f"Duplicate tool name: {tool.name}")
@@ -55,18 +122,47 @@ async def build_registry(
     ]
     for function, confirm in sync:
         register(StructuredTool.from_function(function), confirm)
+
+    async def system_stats(section: system_tools.StatSection = "all") -> str:
+        """Measure this computer's live CPU or GPU utilization, RAM, disk space, cumulative network
+        traffic, battery or uptime. Use all for a system overview."""
+        rows = await asyncio.to_thread(system_tools.system_readings, section)
+        if section == "all" and workbench:
+            workbench.cards.show("System statistics", "\n".join(rows), {})
+            return ". ".join(rows[:2]) + ". Full system statistics are in the HUD."
+        return "\n".join(rows)
+
+    register(StructuredTool.from_function(coroutine=system_stats), False)
     asynchronous: list[tuple[Callable[..., Awaitable[str]], bool]] = [
         (weather_forecast, True),
         (timers.set_timer, False),
         (dev_tools.git_inspect, False),
         (dev_tools.run_script, True),
-        (dev_tools.arxiv_search, True),
-        (arxiv_paper_details, True),
+        (dev_tools.arxiv_search, False),
+        (arxiv_paper_details, False),
         (calendar_tools.calendar_list, False),
         (calendar_tools.calendar_create, True),
     ]
     if workbench:
+        desktop_controls: list[tuple[Callable[..., str], bool]] = [
+            (media_control, False),
+            (window_control, True),
+            (workbench.desktop.launch_app, True),
+            (workbench.desktop.show_result, False),
+        ]
+        for function, confirm in desktop_controls:
+            register(StructuredTool.from_function(function), confirm)
+        register(
+            StructuredTool.from_function(coroutine=workbench.projects.run_dev_command),
+            True,
+            workbench.projects.command_preview,
+        )
         register(StructuredTool.from_function(workbench.desktop.window_layout), True)
+        register(
+            StructuredTool.from_function(coroutine=workbench.projects.git_commit_staged),
+            True,
+            workbench.projects.commit_preview,
+        )
         register(
             StructuredTool.from_function(coroutine=workbench.projects.project_task),
             True,
@@ -74,6 +170,11 @@ async def build_registry(
         )
         asynchronous.extend(
             [
+                (workbench.desktop.capture_screen_context, False),
+                (workbench.desktop.open_google_maps, True),
+                (workbench.projects.search_codebase, False),
+                (workbench.projects.git_status_summary, False),
+                (workbench.projects.git_diff_review, False),
                 (workbench.desktop.selected_text, True),
                 (workbench.files.find_files, False),
                 (workbench.files.organize_files, False),

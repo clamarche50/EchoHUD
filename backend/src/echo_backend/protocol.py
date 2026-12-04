@@ -23,6 +23,7 @@ class StateEvent(BaseModel):
     backend_pid: int = Field(default_factory=os.getpid)
     detail: str | None = None
     muted: bool = False
+    recognizer: str = "multilingual"
     wake_threshold: float = 0.5
     llm_model: str = "qwen3.5:9b"
 
@@ -38,6 +39,24 @@ class ActivityStep(BaseModel):
 class ActivityEvent(BaseModel):
     type: Literal["activity"] = "activity"
     step: ActivityStep
+
+
+class AgentStateEvent(BaseModel):
+    type: Literal["agent_state"] = "agent_state"
+    state: Literal[
+        "idle",
+        "listening",
+        "thinking",
+        "tool_call",
+        "tool_progress",
+        "tool_done",
+        "tool_error",
+        "responding",
+    ]
+    label: str
+    tool: str | None = None
+    run_id: str | None = None
+    arguments: str | None = Field(default=None, max_length=48)
 
 
 class SpectrumEvent(BaseModel):
@@ -57,14 +76,31 @@ class TranscriptEvent(BaseModel):
 
 
 class ConfirmationEvent(BaseModel):
-    type: Literal["confirmation"] = "confirmation"
+    type: Literal["confirmation_request"] = "confirmation_request"
+    risk: Literal["confirm"] = "confirm"
+    parameters: dict[str, Any] = Field(default_factory=dict)
     action_id: str
     tool_name: str
     summary: str
+    attendees: list[str] | None = None
+
+
+class Contact(BaseModel):
+    name: str
+    email: str
+
+
+class MeetingContacts(BaseModel):
+    type: Literal["meeting_contacts"] = "meeting_contacts"
+    action_id: str
+    contacts: list[Contact] = Field(default_factory=list)
+    more: bool = False
+    detail: str = ""
 
 
 class CardEvent(BaseModel):
     type: Literal["card"] = "card"
+    clarification: bool = False
     card_id: str
     title: str = ""
     body: str = ""
@@ -90,16 +126,20 @@ class ControlCommand(BaseModel):
         "update_config",
         "card_choice",
         "calendar_account",
+        "meeting_contacts",
+        "meeting_guests",
     ]
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
 ServerEvent = (
     StateEvent
+    | AgentStateEvent
     | ActivityEvent
     | SpectrumEvent
     | TranscriptEvent
     | ConfirmationEvent
     | CardEvent
     | CalendarStatus
+    | MeetingContacts
 )

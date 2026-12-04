@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from echo_backend.config import CONFIG_DIR
 from echo_backend.tools.arxiv import arxiv_search as arxiv_search
+from echo_backend.tools.policy import GIT_EXCLUSIONS
 
 
 async def output(*args: str, timeout: int = 20) -> str:
@@ -29,7 +30,11 @@ async def output(*args: str, timeout: int = 20) -> str:
 
 async def git_inspect(diff: bool = False) -> str:
     """Inspect repository status or working-tree diff in the backend's working directory."""
-    args = ["diff", "--no-ext-diff", "--no-textconv"] if diff else ["status", "--short", "--branch"]
+    args = (
+        ["diff", "--no-ext-diff", "--no-textconv", "--", ".", *GIT_EXCLUSIONS]
+        if diff
+        else ["status", "--short", "--branch"]
+    )
     return await output(
         "git", "--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", *args
     )

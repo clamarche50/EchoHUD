@@ -149,6 +149,44 @@ async def test_cloud_calendar_confirmation(
         assert ("declined" if decision == "deny" else "changed") in text
 
 
+@pytest.mark.parametrize("choice,provider", [("Google Meet", "google"), ("Teams", "outlook")])
+async def test_meeting_missing_platform_clarifies_before_approval(
+    tmp_path, monkeypatch, choice, provider
+):
+    accounts = tuple(Account(p, p, p, "oauth") for p in ("google", "outlook"))
+    monkeypatch.setattr(calendar_accounts, "accounts", lambda: accounts)
+
+    async def alert(message):
+        pytest.fail(message)
+
+    registry = await build_registry(Notes(tmp_path), Timers(alert), tmp_path / "mcp.json")
+    previews = []
+
+    def decline(event):
+        previews.append(event)
+        asyncio.get_running_loop().call_soon(gate.resolve, event.action_id, False)
+
+    gate = ConfirmationGate(decline)
+    args = dict(title="Review", start="2027-01-04T13:00:00Z", end="2027-01-04T14:00:00Z")
+    async with checkpoints(tmp_path) as saver:
+        for prompt in ("Schedule a meeting", choice):
+            model = ScriptedModel(
+                responses=[
+                    AIMessage(
+                        content="",
+                        tool_calls=[{"name": "calendar_create", "id": prompt, "args": args}],
+                    )
+                ]
+            )
+            result = await run_turn(
+                prompt, Agent(), registry, saver, gate, lambda _: None, lambda _: None, model
+            )
+            if prompt != choice:
+                assert not previews and "Teams, Google Meet, or in person?" in result
+    assert len(previews) == 1 and previews[0].attendees == []
+    assert f"Add to {provider}" in previews[0].summary
+
+
 @pytest.mark.parametrize("present", [True, False])
 async def test_partial_write_retry_requires_reconciliation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, present: bool

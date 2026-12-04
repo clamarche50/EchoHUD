@@ -31,9 +31,301 @@ from echo_backend.tools.registry import Entry, build_registry
 from echo_backend.tools.system_tools import Timers, gpu_telemetry
 
 
+async def test_dynamic_routing_and_reasoning(tmp_path: Path) -> None:
+    from unittest.mock import AsyncMock
+
+    from echo_backend.agent.graph import needs_reasoning, ollama
+    from echo_backend.config import Config
+    from echo_backend.tools.registry import select_tools
+    from echo_backend.tools.workbench import Workbench
+
+    bench = Workbench(Config(), tmp_path, lambda _: None)
+    registry = await build_registry(Notes(tmp_path), Timers(AsyncMock()), tmp_path / "mcp", bench)
+    for prompt, wanted in [
+        ("schedule a Teams meeting", "calendar_create"),
+        ("run the pytest tests", "run_dev_command"),
+        ("find a function definition in the repo", "search_codebase"),
+        ("what wind is forecast tomorrow?", "weather_forecast"),
+        ("review my staged changes", "git_diff_review"),
+    ]:
+        names = {t.name for t in select_tools(prompt, registry)}
+        assert {wanted, "capture_screen_context", "active_window_title"} <= names
+        assert len(names) <= 8 < len(registry)
+    assert not needs_reasoning("turn up the volume")
+    assert needs_reasoning("Debug the architecture of my code")
+    assert ollama(Agent()).reasoning is False
+    assert ollama(Agent(), thinking=True).reasoning is True
+
+
+async def test_image_payload_reaches_model_without_checkpointing(tmp_path, monkeypatch):
+    import base64
+    import io
+
+    from PIL import Image
+
+    from echo_backend.config import Config
+    from echo_backend.tools import desktop
+    from echo_backend.tools.cards import Cards
+
+    uri = desktop.image_url(Image.new("RGB", (2560, 1440), "red"))
+    assert Image.open(io.BytesIO(base64.b64decode(uri.split(",")[1]))).size == (1280, 720)
+    monkeypatch.setattr(desktop, "screen_image", lambda monitor: uri)
+    model = ScriptedModel(responses=[AIMessage(content="A red screen.")])
+
+    class VisionModel:
+        async def ainvoke(self, messages):
+            assert messages[-1].content[1]["image_url"]["url"] == uri
+            return AIMessage(content="A red screen.")
+
+    monkeypatch.setattr("echo_backend.agent.graph.ollama", lambda config: VisionModel())
+    capture = desktop.Desktop(Config(), Cards(lambda _: None), tmp_path).capture_screen_context
+    registry = {
+        "capture_screen_context": Entry(StructuredTool.from_function(coroutine=capture), False)
+    }
+    async with checkpoints(tmp_path) as saver:
+        result = await run_turn(
+            "Look at my screen",
+            Agent(),
+            registry,
+            saver,
+            ConfirmationGate(lambda _: pytest.fail()),
+            lambda _: None,
+            lambda _: None,
+            model,
+        )
+        checkpoint = await saver.aget_tuple({"configurable": {"thread_id": "desktop"}})
+        assert result == "A red screen." and uri not in str(checkpoint.checkpoint)
+
+
+async def test_blocked_command_never_reaches_confirmation_or_execution(tmp_path):
+    def run_dev_command(command: str) -> str:
+        """Test project command."""
+        pytest.fail("Executed blocked command")
+
+    tool = Entry(StructuredTool.from_function(run_dev_command), True)
+    model = ScriptedModel(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {"name": "run_dev_command", "args": {"command": "rm -rf /"}, "id": "unsafe"}
+                ],
+            )
+        ]
+    )
+    async with checkpoints(tmp_path) as saver:
+        result = await run_turn(
+            "Run a command",
+            Agent(),
+            {"run_dev_command": tool},
+            saver,
+            ConfirmationGate(lambda _: pytest.fail("Asked for approval")),
+            lambda _: None,
+            lambda _: None,
+            model,
+        )
+    assert "Blocked" in result
+
+
 class ScriptedModel(FakeMessagesListChatModel):
     def bind_tools(self, tools: object, **kwargs: object) -> Self:
         return self
+
+
+@pytest.mark.parametrize(
+    ("prompt", "section"),
+    [
+        ("What's the CPU usage % of my PC?", "cpu"),
+        ("Show all system stats", "all"),
+        ("Why does my build have high CPU usage?", None),
+        ("Show my uptime", "uptime"),
+    ],
+)
+def test_stat_requests(prompt, section):
+    from echo_backend.tools.system_tools import requested_stats
+
+    assert requested_stats(prompt) == section
+
+
+async def test_stats_graph_reads_local_value_without_browser_or_model(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+
+    from echo_backend.tools import system_tools
+
+    sample = Mock(return_value=28.5)
+    monkeypatch.setattr(system_tools.psutil, "cpu_percent", sample)
+    registry = await build_registry(Notes(tmp_path), Timers(AsyncMock()), tmp_path / "missing")
+    async with checkpoints(tmp_path) as saver:
+        result = await run_turn(
+            "What's my CPU usage?",
+            Agent(),
+            registry,
+            saver,
+            ConfirmationGate(lambda _: pytest.fail("Requested browser approval")),
+            lambda _: None,
+            lambda _: None,
+            ScriptedModel(responses=[]),
+        )
+    assert result == "CPU: 28.5% utilization"
+    assert sample.call_args.kwargs["interval"] > 0
+
+
+def test_local_dashboard_requires_explicit_host():
+    from echo_backend.agent.graph import unrequested_local_url
+
+    for host in ("localhost", "127.0.0.1", "[::1]"):
+        assert unrequested_local_url(f"http://{host}:8080/system-stats", "Show me my PC stats.")
+        assert not unrequested_local_url(f"http://{host}:8080/", f"Open {host}:8080.")
+    assert not unrequested_local_url("https://example.org/path", "Open the page")
+
+
+@pytest.mark.parametrize("approve", [True, False])
+async def test_maps_confirmation_and_device_followup(tmp_path, monkeypatch, approve):
+    from unittest.mock import AsyncMock, Mock
+
+    from echo_backend.config import Config
+    from echo_backend.tools import browser
+    from echo_backend.tools.workbench import Workbench
+
+    launch = Mock()
+    monkeypatch.setattr(browser, "open_chrome", launch)
+    bench = Workbench(Config(), tmp_path, lambda _: None)
+    registry = await build_registry(
+        Notes(tmp_path), Timers(AsyncMock()), tmp_path / "absent", bench
+    )
+    gate = ConfirmationGate(lambda event: gate.resolve(event.action_id, approve))
+    call = {
+        "name": "open_google_maps",
+        "args": {"place": "Old Québec", "directions": True},
+        "id": "map",
+    }
+    model = ScriptedModel(responses=[AIMessage(content="", tool_calls=[call])])
+    async with checkpoints(tmp_path) as saver:
+        result = await run_turn(
+            "Open directions to Old Québec in Google Maps",
+            Agent(),
+            registry,
+            saver,
+            gate,
+            lambda _: None,
+            lambda _: None,
+            model,
+        )
+        if approve:
+            assert "Opened directions" in result
+            reply = await run_turn(
+                "Send it to my phone",
+                Agent(),
+                registry,
+                saver,
+                gate,
+                lambda _: None,
+                lambda _: None,
+                ScriptedModel(responses=[]),
+            )
+            assert "Select your phone" in reply
+        else:
+            assert "declined" in result
+    assert launch.call_count == int(approve)
+
+
+def test_reasoning_telemetry_excludes_model_thoughts() -> None:
+    from langchain_core.messages import AIMessageChunk
+
+    from echo_backend.agent.graph import ActivityStream
+
+    events: list[ActivityEvent] = []
+    phases = []
+    telemetry = ActivityStream(events.append, phases.append)
+    run = {"name": "chat", "run_id": "a", "metadata": {"langgraph_node": "agent"}}
+    telemetry.handle({**run, "event": "on_chat_model_start"})
+    chunk = AIMessageChunk(content="", additional_kwargs={"reasoning_content": "private thought"})
+    for _ in range(2):
+        telemetry.handle({**run, "event": "on_chat_model_stream", "data": {"chunk": chunk}})
+    telemetry.handle({**run, "event": "on_chat_model_end"})
+    assert [(e.step.label, e.step.status) for e in events] == [
+        ("Thinking...", "running"),
+        ("Reasoning...", "running"),
+        ("Reasoning...", "done"),
+    ]
+    assert [e.label for e in phases] == ["Thinking...", "Reasoning..."]
+    assert all("private thought" not in e.model_dump_json() for e in phases)
+
+
+def test_tool_lifecycle_sanitizes_inputs_and_custom_progress(monkeypatch):
+    from echo_backend.agent.graph import ActivityStream
+
+    monkeypatch.setenv("EXAMPLE_TOKEN", "hidden-value")
+    phases = []
+    stream = ActivityStream(lambda _: None, phases.append)
+    run = {"name": "system_stats", "run_id": "t", "metadata": {"langgraph_node": "tools"}}
+    stream.handle(
+        {
+            **run,
+            "event": "on_tool_start",
+            "data": {
+                "input": {"section": "cpu", "password": "hidden-value", "text": "private document"}
+            },
+        }
+    )
+    stream.handle(
+        {
+            **run,
+            "run_id": "nested",
+            "parent_ids": ["t"],
+            "event": "on_custom_event",
+            "data": {"message": "Sampling hidden-value"},
+        }
+    )
+    stream.handle({**run, "event": "on_tool_end", "data": {"output": "private document"}})
+    assert [e.state for e in phases] == ["tool_call", "tool_progress", "tool_done"]
+    assert all(e.run_id == "t" and e.tool == "system_stats" for e in phases)
+    assert "cpu" in phases[0].arguments and len(phases[0].arguments) <= 48
+    assert all(
+        "hidden-value" not in e.model_dump_json() and "private document" not in e.model_dump_json()
+        for e in phases
+    )
+
+
+async def test_blocked_configured_command_cannot_be_approved(tmp_path: Path) -> None:
+    from unittest.mock import AsyncMock
+
+    from echo_backend.config import Config, Project
+    from echo_backend.tools.workbench import Workbench
+
+    cfg = Config(
+        projects={
+            "demo": Project(directory=tmp_path, commands={"inspect": ["cat", "credentials.json"]})
+        }
+    )
+    bench = Workbench(cfg, tmp_path, lambda _: pytest.fail("Unexpected card"))
+    registry = await build_registry(Notes(tmp_path), Timers(AsyncMock()), tmp_path / "mcp", bench)
+    model = ScriptedModel(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "run_dev_command",
+                        "args": {"command": "inspect", "project": "demo"},
+                        "id": "demo-inspect",
+                    }
+                ],
+            )
+        ]
+    )
+    async with checkpoints(tmp_path) as saver:
+        result = await run_turn(
+            "Run the inspect command in project demo",
+            cfg.agent,
+            registry,
+            saver,
+            ConfirmationGate(lambda _: pytest.fail("Unexpected confirmation")),
+            lambda _: None,
+            lambda _: None,
+            model,
+        )
+    assert "Blocked" in result
 
 
 def test_selection_rewrite_routing() -> None:
@@ -198,14 +490,15 @@ async def test_graph_waits_for_matching_approval(tmp_path: Path, approve: bool) 
         assert not gate.resolve("stale", True)
         assert gate.resolve(request.action_id, approve)
         assert not gate.resolve(request.action_id, True)
-        assert await asyncio.wait_for(task, 8) == "Finished."
+        expected = "Finished." if approve else "User declined or confirmation expired."
+        assert await asyncio.wait_for(task, 8) == expected
         checkpoint = await saver.aget_tuple({"configurable": {"thread_id": "desktop"}})
         assert (
             checkpoint
-            and checkpoint.checkpoint["channel_values"]["messages"][-1].content == "Finished."
+            and checkpoint.checkpoint["channel_values"]["messages"][-1].content == expected
         )
     assert calls == (["build.ps1"] if approve else [])
-    assert "".join(tokens) == "Finished."
+    assert "".join(tokens) == expected
     labels = {event.step.label for event in events}
     assert {"Thinking...", "Analyzing...", "Synthesizing..."} <= labels
     assert ("Executing cmd: build.ps1..." in labels) == approve
@@ -242,6 +535,7 @@ async def test_builtins_and_note_storage(tmp_path: Path) -> None:
         "arxiv_paper_details",
         "git_inspect",
         "gpu_telemetry",
+        "system_stats",
         "read_clipboard",
         "write_clipboard",
         "set_timer",

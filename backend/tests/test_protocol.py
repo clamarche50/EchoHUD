@@ -20,3 +20,20 @@ def test_wire_round_trip() -> None:
 def test_reject_invalid_bands(bands: list[float]) -> None:
     with pytest.raises(ValidationError):
         SpectrumEvent(source="mic", bands=bands, rms=0)
+
+
+def test_confirmation_parameters_are_redacted():
+    import asyncio
+
+    from echo_backend.agent.graph import ConfirmationGate
+
+    events = []
+
+    def capture(event):
+        events.append(event.model_dump())
+        gate.resolve(event.action_id, False)
+
+    gate = ConfirmationGate(capture)
+    assert asyncio.run(gate.ask("example", {"api_key": "sensitive"})) is False
+    assert events[0]["type"] == "confirmation_request"
+    assert events[0]["parameters"] == {"api_key": "[redacted]"}

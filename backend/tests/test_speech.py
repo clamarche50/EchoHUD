@@ -8,6 +8,52 @@ from echo_backend.config import Config
 from echo_backend.speech import tts
 
 
+@pytest.mark.parametrize(
+    ("speech_config", "model", "language"),
+    [
+        ("stt_model: distil-small.en", "large-v3-turbo", None),
+        ("stt_model: distil-small.en\n  stt_language: en", "distil-small.en", "en"),
+        ("stt_model: small\n  stt_language: fr", "small", "fr"),
+    ],
+)
+def test_existing_speech_config(tmp_path, speech_config, model, language):
+    from echo_backend.config import load_config
+
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("speech:\n  " + speech_config + "\n")
+    speech = load_config(config_file).speech
+    assert (speech.stt_model, speech.stt_language) == (model, language)
+
+
+def test_multilingual_transcription_uses_current_local_spellings(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from echo_backend.speech import stt
+
+    monkeypatch.setattr(stt, "CONFIG_DIR", tmp_path)
+    decoder = stt.Transcriber(Config().speech)
+    decoder.model = Mock()
+    decoder.model.transcribe.return_value = ([SimpleNamespace(text=" Château Frontenac")], None)
+    samples = np.zeros(512, dtype=np.float32)
+    decoder._transcribe(samples)
+    decoder.model.transcribe.assert_called_with(
+        samples, language=None, task="transcribe", beam_size=5, hotwords=None
+    )
+    (tmp_path / "speech-vocabulary.txt").write_text(
+        "Gare du Palais\nChâteau Frontenac\n", encoding="utf-8-sig"
+    )
+    decoder.settings.stt_language = "fr"
+    assert decoder._transcribe(samples) == "Château Frontenac"
+    decoder.model.transcribe.assert_called_with(
+        samples,
+        language="fr",
+        task="transcribe",
+        beam_size=5,
+        hotwords="Gare du Palais, Château Frontenac",
+    )
+
+
 async def tokens(*parts: str) -> AsyncIterator[str]:
     for part in parts:
         yield part
@@ -16,6 +62,20 @@ async def tokens(*parts: str) -> AsyncIterator[str]:
 async def test_sentence_boundaries_across_tokens() -> None:
     result = [s async for s in tts.sentences(tokens("One.", " Two", "! Three?", "\n", "Tail"))]
     assert result == ["One.", "Two!", "Three?", "Tail"]
+
+
+async def test_first_sentence_ready_before_generation_finishes():
+    release = asyncio.Event()
+
+    async def stream():
+        yield "Ready. "
+        await release.wait()
+        yield "Finished."
+
+    chunks = tts.sentences(stream())
+    assert await asyncio.wait_for(anext(chunks), 1) == "Ready."
+    release.set()
+    assert await anext(chunks) == "Finished."
 
 
 @pytest.mark.parametrize(
@@ -111,3 +171,22 @@ async def test_finished_callback_returns_void(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(tts.sd, "OutputStream", Stream)
     speaker = tts.Speaker(Config(), lambda event: None)
     await asyncio.wait_for(speaker._play(np.zeros(512, np.float32), 16000), 1)
+
+async def test_recognizer_switch_applies_live_and_survives_restart(tmp_path, monkeypatch):
+    from echo_backend import config
+    from echo_backend.main import Runtime
+    from echo_backend.protocol import ControlCommand
+
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    runtime = Runtime(Config())
+    for mode, model, language in (
+        ("english", "distil-small.en", "en"),
+        ("multilingual", "large-v3-turbo", None),
+    ):
+        previous = runtime.transcriber
+        await runtime.control(ControlCommand(action="update_config", payload={"recognizer": mode}))
+        assert runtime.transcriber is not previous
+        assert runtime.snapshot().recognizer == mode
+        speech = config.load_config().speech
+        assert (speech.stt_model, speech.stt_language) == (model, language)
+        assert runtime.transcriber.settings == speech

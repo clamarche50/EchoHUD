@@ -9,7 +9,7 @@ from faster_whisper.utils import download_model
 from huggingface_hub.errors import LocalEntryNotFoundError
 
 from echo_backend.audio.capture import PCM
-from echo_backend.config import CACHE_DIR, Speech
+from echo_backend.config import CACHE_DIR, CONFIG_DIR, Speech
 
 
 class Transcriber:
@@ -32,6 +32,13 @@ class Transcriber:
 
     def _transcribe(self, audio: PCM) -> str:
         with self.lock:
+            # Limit the spelling hints so the decoder retains room for the utterance.
+            hotwords = ""
+            with (
+                suppress(OSError, UnicodeError),
+                (CONFIG_DIR / "speech-vocabulary.txt").open(encoding="utf-8-sig") as f,
+            ):
+                hotwords = ", ".join(w.strip() for w in f.read(1024).splitlines() if w.strip())
             # CTranslate2 supports CPU and CUDA. Apple Silicon uses its CPU backend.
             devices = ["cuda", "cpu"] if torch.cuda.is_available() else ["cpu"]
             for device in devices:
@@ -44,7 +51,13 @@ class Transcriber:
                             compute_type="float16" if compute == "auto" else compute,
                             download_root=str(CACHE_DIR / "whisper"),
                         )
-                    segments, _ = self.model.transcribe(audio, beam_size=1)
+                    segments, _ = self.model.transcribe(
+                        audio,
+                        language=self.settings.stt_language,
+                        task="transcribe",
+                        beam_size=1 if self.settings.stt_model == "distil-small.en" else 5,
+                        hotwords=hotwords or None,
+                    )
                     return " ".join(s.text.strip() for s in segments).strip()
                 except (RuntimeError, ValueError):
                     self.model = None

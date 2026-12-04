@@ -32,8 +32,14 @@ async def probe() -> None:
     # starting microphone capture or accessing the operator's data.
     import httpx
     from echo_backend import main as backend
+    from echo_backend.tools.desktop import image_url
+    from echo_backend.tools.system_tools import system_readings
+    from mss import MSS
+    from PIL import Image
 
     assert Path(backend.__file__).is_relative_to(sys.prefix)
+    assert callable(MSS) and image_url(Image.new("RGB", (8, 8))).startswith("data:image/png;")
+    assert "% utilization" in system_readings("cpu")[0]
     backend.DATA_DIR = Path.cwd() / "smoke-data"
     transport = httpx.ASGITransport(app=backend.create_app(backend.Config()))
     async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:

@@ -11,6 +11,78 @@ from echo_backend import calendar_accounts as accounts
 from echo_backend import calendar_oauth as oauth
 
 
+@pytest.mark.parametrize("provider", ["outlook", "google"])
+async def test_contacts_pages(provider):
+    next_url = oauth.GRAPH + "/contacts?$skip=100"
+
+    def api(request):
+        assert request.method == "GET"
+        if provider == "google":
+            assert request.url.params["pageToken"] == "page2"
+            return httpx.Response(
+                200,
+                json={
+                    "connections": [
+                        {
+                            "names": [{"displayName": "Ada"}],
+                            "emailAddresses": [{"value": "ada@example.org"}],
+                        }
+                    ]
+                },
+            )
+        assert str(request.url) == next_url
+        return httpx.Response(
+            200,
+            json={
+                "value": [
+                    {"displayName": "Ada", "emailAddresses": [{"address": "ada@example.org"}]}
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as client:
+        page = json.loads(
+            await oauth.calendar_api(
+                client,
+                provider,
+                {"action": "contacts", "cursor": next_url if provider == "outlook" else "page2"},
+            )
+        )
+    assert page == {"contacts": [{"name": "Ada", "email": "ada@example.org"}], "cursor": ""}
+
+
+async def test_final_approved_guests_follow_hud_edits():
+    from echo_backend.agent.graph import ConfirmationGate
+    from echo_backend.main import Runtime
+    from echo_backend.protocol import ControlCommand
+
+    runtime = Runtime.__new__(Runtime)
+    runtime.clients = set()
+    runtime.gate = ConfirmationGate(lambda _: None)
+    guests = ["old@example.org"]
+    organizer = accounts.Account("google", "one", "Calendar", "oauth")
+    task = asyncio.create_task(
+        runtime.gate.ask("calendar_create", {}, organizer=organizer, guests=guests)
+    )
+    await asyncio.sleep(0)
+    action_id = runtime.gate.pending.action_id
+
+    async def control(action, **payload):
+        await runtime.control(
+            ControlCommand(action=action, payload={"action_id": action_id, **payload})
+        )
+
+    await control("meeting_guests", attendees=["wrong@example.org"], action_id="expired")
+    assert runtime.gate.pending.attendees == guests
+    await control("meeting_guests", attendees=["new@example.org"])
+    await control("confirm_action", approved=True, attendees=["not an address"])
+    assert not task.done() and runtime.gate.pending.attendees == ["new@example.org"]
+    await control(
+        "confirm_action", approved=True, attendees=["final@example.org", "FINAL@example.org"]
+    )
+    assert await task and guests == ["final@example.org"]
+
+
 @pytest.mark.parametrize("provider", ["google", "outlook"])
 async def test_desktop_code_matches_browser_session(monkeypatch, provider):
     verifier = "x" * 48

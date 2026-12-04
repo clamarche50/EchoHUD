@@ -3,6 +3,9 @@
 #   Website:
 #     directory: "~/Projects/website"
 #     check: ["npm", "test"]
+#     commands:
+#       lint: ["npm", "run", "lint"]
+#       build: ["npm", "run", "build"]
 #     editor: ["code", "."]
 #     terminal: []  # Platform default, or an executable and its arguments
 #     documents: ["README.md"]
@@ -29,12 +32,14 @@ wake_word:
   silence_hangover_sec: 1.2
 
 speech:
-  stt_model: "distil-small.en"
+  stt_model: "large-v3-turbo"
+  stt_language: null       # Detect each utterance, or use "fr" for French and "en" for English
   stt_compute_type: "auto" # auto | float16 | int8
   tts_voice: "af_heart"
   tts_speed: 1.05
 
 agent:
+  adaptive_thinking: true
   ollama_base_url: "http://127.0.0.1:11434"
   llm_model: "qwen3.5:9b"
   temperature: 0.3

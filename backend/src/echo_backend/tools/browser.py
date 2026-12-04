@@ -5,7 +5,33 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Literal
+from urllib.parse import urlencode, urlsplit
+
+TravelMode = Literal["driving", "walking", "bicycling", "transit"]
+
+
+def maps_url(place: str, directions: bool, origin: str, mode: TravelMode | None) -> str:
+    place, origin = place.strip(), origin.strip()
+    if not place:
+        raise ValueError("Which place or street address should I open in Google Maps?")
+    if origin.casefold() in {"here", "my location", "current location", "my current location"}:
+        origin = ""
+    params = {"api": "1"}
+    if directions or origin or mode:
+        action = "dir"
+        params["destination"] = place
+        if origin:
+            params["origin"] = origin
+        if mode:
+            params["travelmode"] = mode
+    else:
+        action = "search"
+        params["query"] = place
+    url = f"https://www.google.com/maps/{action}/?" + urlencode(params)
+    if len(url) > 2048:
+        raise ValueError("Shorten the starting point or destination for Google Maps.")
+    return url
 
 
 def chrome_executable() -> str:

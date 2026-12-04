@@ -19,15 +19,143 @@ from echo_backend.tools.system_tools import Timers
 from echo_backend.tools.workbench import Workbench
 
 
+async def test_project_commands_search_and_git(tmp_path, monkeypatch):
+    from echo_backend.tools.projects import command_progress
+
+    repo = tmp_path / "example"
+    repo.mkdir()
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+
+    git("init")
+    git("config", "user.email", "test@example.org")
+    git("config", "user.name", "Test")
+    (repo / "example.py").write_text("def calculate():\n    return 2\n")
+    (repo / "credentials.json").write_text('{"key":"private-example"}')
+    (repo / "node_modules").mkdir()
+    (repo / "node_modules" / "other.js").write_text("function calculate(){}")
+    git("add", "example.py", "credentials.json")
+    bench = Workbench(
+        Config(
+            projects={
+                "demo": Project(
+                    directory=repo,
+                    commands={
+                        "test": [
+                            sys.executable,
+                            "-c",
+                            "import pathlib,time\nprint('started', flush=True)\n"
+                            "until=time.monotonic()+4\n"
+                            "while not pathlib.Path('continue-test').exists():\n"
+                            "    assert time.monotonic()<until, 'no live progress'\n"
+                            "    time.sleep(.01)\nprint('finished')",
+                        ]
+                    },
+                )
+            }
+        ),
+        tmp_path,
+        lambda _: None,
+    )
+    projects = bench.projects
+    lines = []
+
+    def on_progress(line: str) -> None:
+        lines.append(line)
+        if line == "started":
+            (repo / "continue-test").touch()
+
+    ctx = command_progress.set(on_progress)
+    try:
+        assert "passed" in await projects.run_dev_command("test", "demo")
+    finally:
+        command_progress.reset(ctx)
+    assert lines[0] == "started" and "finished" in list(bench.cards.events.values())[-1].body
+    assert "example.py:1 calculate" in await projects.search_codebase("calculate", "symbol", "demo")
+    assert "No matches" in await projects.search_codebase("private-example", "regex", "demo")
+    assert "node_modules" not in await projects.search_codebase("", "structure", "demo")
+    assert "example.py" in await projects.git_status_summary("demo")
+
+    class Draft:
+        async def ainvoke(self, messages):
+            from langchain_core.messages import AIMessage
+
+            assert "private-example" not in messages[-1].content
+            assert "calculate" in messages[-1].content
+            return AIMessage(content="Add calculation")
+
+    monkeypatch.setattr("echo_backend.agent.graph.ollama", lambda cfg: Draft())
+    assert "Add calculation" in await projects.git_diff_review("demo")
+    git("rm", "--cached", "credentials.json")
+    await projects.git_commit_staged("Add calculation", "demo")
+    assert git("log", "-1", "--format=%s") == "Add calculation"
+    assert git("ls-tree", "--name-only", "HEAD") == "example.py"
+
+
 @pytest.fixture
 def bench(tmp_path: Path) -> Workbench:
     return Workbench(Config(), tmp_path, lambda event: None)
+
+
+async def test_google_maps_place_route_and_phone_handoff(bench: Workbench, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from echo_backend.tools import browser
+
+    launch = Mock()
+    monkeypatch.setattr(browser, "open_chrome", launch)
+    place = "Musée de l'Amérique & jardin, Québec"
+    reply = await bench.desktop.open_google_maps(place)
+    link = urlsplit(launch.call_args.args[0])
+    assert (link.hostname, link.path) == ("www.google.com", "/maps/search/")
+    assert parse_qs(link.query) == {"api": ["1"], "query": [place]}
+    assert "Send to your devices" in reply
+    card = next(iter(bench.cards.events.values()))
+    reply = await bench.cards.choose(card.card_id, "Get directions", "")
+    link = urlsplit(launch.call_args.args[0])
+    assert link.path == "/maps/dir/" and parse_qs(link.query) == {
+        "api": ["1"],
+        "destination": [place],
+    }
+    assert "Send to phone" in reply
+    route = browser.maps_url(place, True, "Gare du Palais", "walking")
+    assert parse_qs(urlsplit(route).query) == {
+        "api": ["1"],
+        "destination": [place],
+        "origin": ["Gare du Palais"],
+        "travelmode": ["walking"],
+    }
+    assert "origin=" not in browser.maps_url(place, True, "my location", None)
+    for invalid in (" ", "é" * 1500):
+        with pytest.raises(ValueError):
+            await bench.desktop.open_google_maps(invalid)
+    assert launch.call_count == 2
+
+
+async def test_system_overview_survives_unavailable_counter(
+    bench: Workbench, tmp_path, monkeypatch
+):
+    from echo_backend.tools import system_tools
+
+    monkeypatch.setattr(system_tools.psutil, "net_io_counters", Mock(side_effect=OSError()))
+    registry = await build_registry(
+        bench.meetings.notes, Timers(AsyncMock()), tmp_path / "none", bench
+    )
+    reply = await registry["system_stats"].tool.ainvoke({"section": "all"})
+    card = next(iter(bench.cards.events.values()))
+    assert "Full system statistics are in the HUD" in reply
+    assert "Network: unavailable" in card.body
+    for label in ("CPU:", "GPU:", "Memory:", "Disk:", "Battery:", "Uptime:"):
+        assert label in card.body
 
 
 async def test_registered_tools(bench: Workbench, tmp_path: Path) -> None:
     registry = await build_registry(
         bench.meetings.notes, Timers(AsyncMock()), tmp_path / "absent", bench
     )
+    assert registry["open_google_maps"].requires_confirmation
+    assert not registry["system_stats"].requires_confirmation
     names = {
         "selected_text",
         "find_files",

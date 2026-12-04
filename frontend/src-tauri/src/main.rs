@@ -11,15 +11,18 @@ fn place(window: &WebviewWindow, height: u32, expanded: bool) -> tauri::Result<(
     if let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) {
         let scale = monitor.scale_factor();
         let area = monitor.work_area();
+        let margin = 12.0;
         let width = f64::min(
             if expanded { 580.0 } else { 380.0 },
-            area.size.width as f64 / scale,
+            (area.size.width as f64 / scale - margin).max(1.0),
         );
         let available_height = (area.size.height as f64 / scale - 16.0).max(1.0);
         let height = f64::min(height.max(118) as f64, available_height);
         window.set_size(LogicalSize::new(width, height))?;
-        let x = area.position.x + (area.size.width as i32 - (width * scale) as i32) / 2;
-        let y = area.position.y + area.size.height as i32 - ((height + 12.0) * scale) as i32;
+        let frame = window.outer_size()?;
+        let inset = (margin * scale).round() as u32;
+        let x = area.position.x + area.size.width.saturating_sub(frame.width + inset) as i32;
+        let y = area.position.y + area.size.height.saturating_sub(frame.height + inset) as i32;
         window.set_position(PhysicalPosition::new(x, y))?;
     }
     Ok(())
@@ -46,6 +49,16 @@ fn allow_source_focus(pid: u32) {
 }
 
 #[tauri::command]
+fn set_hud_visible(window: WebviewWindow, visible: bool) -> Result<(), String> {
+    if visible {
+        window.show()
+    } else {
+        window.hide()
+    }
+    .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
 fn resize_hud(window: WebviewWindow, height: u32, expanded: bool) -> Result<(), String> {
     place(&window, height, expanded).map_err(|err| err.to_string())
 }
@@ -55,6 +68,7 @@ fn main() {
         .manage(managed::Startup::default())
         .invoke_handler(tauri::generate_handler![
             resize_hud,
+            set_hud_visible,
             allow_source_focus,
             managed::startup_status
         ])
@@ -66,6 +80,7 @@ fn main() {
             window.show()?;
             managed::start(app.handle().clone())?;
             let menu = MenuBuilder::new(app)
+                .text("show", "Show HUD")
                 .text("listen", "Listen Now")
                 .text("mute", "Mute/Unmute")
                 .text("settings", "Settings")
@@ -85,6 +100,11 @@ fn main() {
                     if action == "quit" {
                         app.exit(0);
                     } else {
+                        if matches!(action, "show" | "settings" | "listen") {
+                            if let Some(window) = app.get_webview_window("hud") {
+                                let _ = window.show();
+                            }
+                        }
                         let _ = app.emit("tray-action", action);
                     }
                 })

@@ -1,6 +1,6 @@
 # EchoHUD
 
-EchoHUD is a local voice assistant for Windows, Linux, and macOS. Say “Hey Jarvis” or choose **Listen Now** in the system tray. A floating spectrum follows your microphone and the assistant’s voice. Click the spectrum to see the last five graph steps, their timings, and the latest transcript.
+EchoHUD is a local voice assistant for Windows, Linux, and macOS. Say “Hey Jarvis” or choose **Listen Now** in the system tray. The HUD sits in the bottom-right corner above the taskbar or dock. Click **?** to hide it in the tray. Say the wake word with the microphone unmuted, or choose **Show HUD** from the tray, to bring it back. A floating spectrum follows your microphone and the assistant’s voice. Click the spectrum to see the last five graph steps, their timings, and the latest transcript.
 
 For examples of what to say and how to use the HUD, see the [EchoHUD User Guide (PDF)](output/pdf/EchoHUD-User-Guide.pdf).
 
@@ -74,7 +74,11 @@ On NVIDIA systems with a working driver reporting CUDA 12.8 or newer, setup chec
 
 Allow microphone access when prompted. The first startup downloads the ONNX wake-word feature models. The first spoken turn also downloads the selected Whisper weights and Kokoro model and voices. Subsequent runs reuse the cache. For an offline machine, provision the same model cache and Ollama model before disconnecting. A local CTranslate2 model directory is also a valid `speech.stt_model`.
 
-Open `http://127.0.0.1:8765/health` to inspect the backend. A degraded status includes the audio initialization error. Check OS microphone permission and device selection, then restart the backend. Use headphones or raise `audio.barge_in_rms_threshold` if speaker playback triggers interruptions.
+Choose **Settings > Speech recognition** to switch between faster English-only recognition and multilingual French/English recognition. Saving applies the choice to the next transcription and retains it across restarts. Speech recognition uses multilingual Whisper `large-v3-turbo` by default and detects the language of each request. Its weights take about 1.6 GB to download once. For French-only dictation, set `speech.stt_language: fr` in your user `config.yaml`; use `null` for French and English. Older configurations with the previous `distil-small.en` default switch to Turbo unless a language was explicitly configured. To keep the English-only model, set both `stt_model: distil-small.en` and `stt_language: en` under `speech`.
+
+For names with local spellings, add one name per line to `speech-vocabulary.txt` beside `config.yaml`, saved as UTF-8. For example, add `Gare du Palais` and `Château Frontenac` on separate lines. EchoHUD reads these optional spelling hints on each utterance. Review the two place names in the Maps approval before opening a route.
+
+Open `http://127.0.0.1:8765/health` to inspect the backend. A degraded status includes the audio initialization error. Check OS microphone permission and device selection, then restart the backend. During playback, say **stop** on its own to request an interruption. Click **Stop** or say **yes** to confirm. EchoHUD returns to standby and keeps the written response visible. Other speech is ignored.
 
 ## Settings, storage, and custom wake words
 
@@ -99,13 +103,13 @@ After “Hey Jarvis” or **Listen Now**, you have five seconds to start your re
 
 ## Tools and confirmations
 
-The built-in tools cover notes, clipboard access, GPU memory, active window title, countdown timers with spoken alerts, Git status/diff, arXiv abstract summaries, calendar events, and scripts. Git uses the directory from which the backend was launched. To inspect another checkout, launch `uv run --project /path/to/echo-hud/backend python -m echo_backend.main` from that checkout.
+Each turn gives Qwen up to six tools matched to the request plus the active-window and screen tools. Routine turns use fast generation. Debugging, architecture questions and requests to synthesize documents can enable reasoning. Set `agent.adaptive_thinking: false` to keep fast generation for these requests too.
 
-For a paper search, approval covers a query to arXiv and, if its API is unavailable, a lookup in DataCite’s index of arXiv papers. Both return links to the papers. A search of the backup index may omit recent submissions.
+Paper searches send the topic to arXiv and, if its API is unavailable, to DataCite’s index of arXiv papers. Both return links to the papers. The backup index may omit recent submissions.
 
-After a search, try “Tell me more about the TranscribePsy-250M paper,” using the title from your results. EchoHUD asks for approval to open that paper’s arXiv abstract page, then uses its title, authors, submission date, and abstract to answer. You can also give it an arXiv ID or abstract link.
+After a search, try “Tell me more about the first paper.” EchoHUD fetches the paper’s abstract and authors. You can also give it a title from the results, an arXiv ID or an abstract link. Opening a paper in Chrome asks for approval.
 
-A confirmation shows the tool and its arguments. Choose **Approve** or **Deny**, or say “yes”, “confirm”, “no”, or “cancel”. Requests expire after 90 seconds. Approval applies to one invocation. All external MCP tools and all script executions use this gate.
+Searches, screen questions, Git inspection and media keys can run immediately. For a command, commit, calendar change or external MCP tool, the HUD shows the proposed action. Choose **Approve** or **Cancel**, or say “yes”, “confirm”, “do it”, “no”, “cancel” or “stop”. Approval applies to one invocation. Requests expire after 90 seconds, or ten minutes when selecting meeting guests. Recognized destructive commands and credential-file requests are blocked before approval.
 
 - **Scripts** belong in the `scripts` subdirectory of the per-user configuration directory. The operator installs each script there. A local Docker engine in Linux container mode runs the selected file read-only, without network access, and with a temporary scratch directory. Pre-pull `python:3.12-alpine` for Python, `alpine:3.22` for shell, or `mcr.microsoft.com/powershell:7.4-debian-12` for PowerShell. Script execution has a 60-second timeout.
 - **Calendar** defaults to `calendar.ics` in the application data directory. Set `ECHOHUD_ICS_FILE` to another local file, or set `ECHOHUD_CALDAV_URL` to a calendar collection URL. Basic authentication uses `ECHOHUD_CALDAV_USER` and `ECHOHUD_CALDAV_PASSWORD` from the backend process environment. Use HTTPS for a remote calendar.
@@ -135,6 +139,13 @@ The response panel opens when EchoHUD answers. Short replies have more reading s
 
 | Ask EchoHUD | What happens |
 |---|---|
+| “What’s the CPU usage of my PC?” / “Show all system stats.” | Samples CPU usage on the PC. The overview shows CPU, memory, available GPU readings, disk usage for the home volume, cumulative network traffic, battery and uptime in the HUD. Ask again for a new snapshot. |
+| “Pin Château Frontenac in Québec City on Google Maps.” | After approval, opens the place in Chrome. Choose **Get directions** on the HUD card to route there, or **Copy Maps link** to share the location. A full address or coordinates helps distinguish places with similar names. |
+| “Give me walking directions from Gare du Palais to Château Frontenac.” | Opens the route in Google Maps after approval. Omit the starting point to let Maps use your location or ask for a starting point. Choose a route, then **Send to phone** in Maps and select your device. For a pin, right-click the Chrome tab and choose **Send to your devices**. Sign in with the same Google account on both devices. [Maps directions sharing](https://support.google.com/maps/answer/7101463) · [Chrome tab sharing](https://support.google.com/chrome/answer/10051760) |
+| “Look at my screen and explain this error.” | Captures the monitor containing the active window, scales the image to at most 1280 pixels on its longest side and sends it to local Ollama. The conversation keeps the description. Ask for the primary display to select it instead. On macOS, grant screen-recording permission. Linux support depends on the desktop session. |
+| “Pause the music.” / “Minimize this window.” | Sends a media key, or shows the target window for approval before changing it. |
+| “Find the definition of calculate in Website.” | Searches the registered repository. Python definitions use the AST. You can also ask for a regex search or a file listing. |
+| “Review my staged changes in Website.” | Shows the patch in the HUD and drafts a commit subject. Ask to commit to review the staged filenames and message before approving. |
 | “Make the selected paragraph friendlier.” | After approval, EchoHUD reads the highlighted text in the source app and shows an editable rewrite. Choose **Replace**, **Copy**, or **Cancel**. Replace checks the selection again and pastes via the clipboard. Reading aloud, summarizing, and translating also support selected text. |
 | “Find the PDF in Downloads with invoice in its name from yesterday.” | Searches Downloads, Documents or Desktop and their subfolders. Up to five recent matches include **Show in folder** and, for supported documents, **Open**. The date uses file creation time when available and modification time otherwise. |
 | “Put my browser on the left and Notepad on the right.” | Tiles two visible windows on the primary display. Ask for visible window titles to resolve ambiguous matches. “Save my window layout as Writing” records positions locally. “Restore my Writing layout” repositions matching open windows. |
@@ -166,7 +177,9 @@ Open **Settings → Calendars** and select **Connect Google Calendar** or **Conn
 
 The terminal installation offers the same Settings buttons. From `backend`, you can also run `uv run --no-sync python -m echo_backend.calendar_accounts connect google` or `connect outlook` to start the same browser flow.
 
-**Publisher and source-build configuration.** Enable the Google Calendar API in your Google Cloud project, configure the OAuth consent screen, and create a **Desktop app** OAuth client. Google uses an ephemeral loopback callback and the `calendar.events.owned` and email scopes to display the connected account. For Microsoft, register a **Mobile and desktop applications** public client with redirect URI `http://localhost/callback`, delegated Microsoft Graph `Calendars.ReadWrite` and offline access. Enable personal and work/school accounts if both are supported by your registration. Desktop public clients use PKCE. Use Google's installed-app client values here; keep confidential web-app credentials out of desktop builds. Public registration and verification are publisher responsibilities. [Google desktop registration](https://developers.google.com/identity/protocols/oauth2/native-app) · [Microsoft desktop registration](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration)
+In the meeting approval panel, enter an email and select **+**, or use **Browse contacts** to select from the organizer's Google contacts or default Outlook contacts folder. Use **Load more** for another page. Remove guests with **×** before approving. Existing connections may need a new browser sign-in to grant read-only contacts access. Manual entry works without this permission.
+
+**Publisher and source-build configuration.** Enable the Google Calendar API and Google People API in your Google Cloud project, configure the OAuth consent screen, and create a **Desktop app** OAuth client. Google uses an ephemeral loopback callback and the `calendar.events.owned`, `contacts.readonly` and email scopes to display the connected account. For Microsoft, register a **Mobile and desktop applications** public client with redirect URI `http://localhost/callback`, delegated Microsoft Graph `Calendars.ReadWrite`, `Contacts.Read` and offline access. Enable personal and work/school accounts if both are supported by your registration. Desktop public clients use PKCE. Use Google's installed-app client values here; keep confidential web-app credentials out of desktop builds. Public registration and verification are publisher responsibilities. [Google desktop registration](https://developers.google.com/identity/protocols/oauth2/native-app) · [Microsoft desktop registration](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration)
 
 For a source installation or to override a packaged registration, place the following in `calendar_clients.json` beside your per-user `config.yaml`, using your registered values:
 
@@ -202,7 +215,11 @@ While accounts are connected, calendar creation and listing use those accounts. 
 
 ## Development and packaging
 
-The backend schema lives in `backend/src/echo_backend/protocol.py` and its TypeScript mirror in `frontend/src/ws_client.ts`. The wire protocol carries state, activity, spectrum, transcript, confirmation, and control messages.
+The backend schema lives in `backend/src/echo_backend/protocol.py` and its TypeScript mirror in `frontend/src/ws_client.ts`. The HUD connects to `/ws?agent_state=1` to receive thinking, tool progress, completion and response events alongside the original state, activity and audio messages. The original `/ws` endpoint keeps its existing event set. Reconnecting restores the current state and any pending approval.
+
+When EchoHUD needs clarification, it can show a question with suggested answers. Select a suggestion or type a correction and click **Send**, or choose **Reply by voice**. Your reply continues the same conversation. **Cancel** dismisses the question.
+
+The HUD waits silently for approval. During a voice request, **Transcribing** means Whisper is converting speech to text. **Thinking** means EchoHUD is waiting for the model, and **Reasoning** appears when the model streams reasoning tokens. The mirrored equalizer follows the microphone while listening and the playback stream while EchoHUD speaks. Select the equalizer to inspect the execution trace. The animations respect the system’s reduced-motion preference.
 
 ```sh
 cd backend

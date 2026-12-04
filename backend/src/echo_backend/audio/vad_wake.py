@@ -16,7 +16,7 @@ from echo_backend.protocol import AssistantState
 
 @dataclass
 class Detection:
-    kind: Literal["start", "utterance"]
+    kind: Literal["start", "utterance", "playback_command"]
     pcm: PCM | None = None
 
 
@@ -52,10 +52,14 @@ class VoiceDetector:
         self.waited_samples = 0
         self.wake_tail = False
         self.barge_frames: list[PCM] = []
+        self.barge_silence = 0
+        self.barge_overlong = False
 
     def reset(self) -> None:
         self.frames.clear()
         self.barge_frames.clear()
+        self.barge_silence = 0
+        self.barge_overlong = False
         self.silent = 0
         self.voiced = False
         self.waited_samples = 0
@@ -69,27 +73,37 @@ class VoiceDetector:
     ) -> Detection | None:
         cfg = self.config
         speech = float(self.vad(torch.from_numpy(frame), 16000)) >= cfg.wake_word.vad_threshold
-        if (
-            state != AssistantState.SPEAKING
-            or echo
-            or not speech
-            or rms < cfg.audio.barge_in_rms_threshold
-        ):
-            self.barge_frames.clear()
-        if state == AssistantState.SPEAKING:
-            if (
-                cfg.audio.barge_in_enabled
+        if state == AssistantState.SPEAKING and cfg.audio.barge_in_enabled:
+            # Segment a short command without feeding playback-time speech into a user turn.
+            voiced = (
+                speech
                 and not echo
-                and speech
-                and rms >= cfg.audio.barge_in_rms_threshold
-            ):
-                self.barge_frames.append(frame)
-            if len(self.barge_frames) >= 3:
-                self.frames, self.barge_frames = self.barge_frames, []
-                self.voiced = True
-                self.silent = 0
-                return Detection("start")
-        elif state in (AssistantState.IDLE, AssistantState.ERROR):
+                and (bool(self.barge_frames) or rms >= cfg.audio.barge_in_rms_threshold)
+            )
+            if voiced:
+                self.barge_silence = 0
+                if len(self.barge_frames) < 48:
+                    self.barge_frames.append(frame)
+                else:
+                    self.barge_overlong = True
+            elif self.barge_frames:
+                self.barge_silence += 1
+                if self.barge_silence >= 8:
+                    command = (
+                        np.concatenate(self.barge_frames)
+                        if len(self.barge_frames) >= 3 and not self.barge_overlong
+                        else None
+                    )
+                    self.barge_frames.clear()
+                    self.barge_overlong = False
+                    self.barge_silence = 0
+                    if command is not None:
+                        return Detection("playback_command", command)
+            return None
+        self.barge_frames.clear()
+        self.barge_overlong = False
+        self.barge_silence = 0
+        if state in (AssistantState.IDLE, AssistantState.ERROR):
             self.wake_buffer = np.concatenate(
                 (self.wake_buffer, (np.clip(frame, -1, 1) * 32767).astype(np.int16))
             )
