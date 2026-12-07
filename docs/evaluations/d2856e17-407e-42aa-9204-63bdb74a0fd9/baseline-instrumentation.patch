@@ -1,0 +1,56 @@
+diff --git a/backend/src/echo_backend/agent/graph.py b/backend/src/echo_backend/agent/graph.py
+index 36e7f51..be65029 100644
+--- a/backend/src/echo_backend/agent/graph.py
++++ b/backend/src/echo_backend/agent/graph.py
+@@ -466,6 +466,9 @@ async def run_turn(
+     *,
+     phase: Callable[[AgentStateEvent], None] = lambda _: None,
+     clarification: bool = False,
++    thread_id: str = "desktop",
++    clock: Callable[[], datetime] = lambda: datetime.now().astimezone(),
++    observe: Callable[[Mapping[str, Any]], None] | None = None,
+ ) -> str:
+     llm = model or ollama(settings, thinking=settings.adaptive_thinking and needs_reasoning(prompt))
+     visual = visual_question(prompt) and "capture_screen_context" in registry
+@@ -474,7 +477,7 @@ async def run_turn(
+         desktop_context = await asyncio.to_thread(get_active_context)
+     seconds = countdown_seconds(prompt) if "set_timer" in registry else None
+     stats = requested_stats(prompt) if "system_stats" in registry else None
+-    now = datetime.now().astimezone()
++    now = clock()
+     calendar_context = (
+         f" The user's local time is {now.isoformat(timespec='minutes')} ({now.tzname()})."
+         " Resolve relative calendar dates from this time. Report the saved date, time,"
+@@ -920,7 +923,7 @@ async def run_turn(
+     builder.add_conditional_edges("tools", after_tools)
+     builder.add_edge("synthesize", END)
+     graph = builder.compile(checkpointer=saver)
+-    config: RunnableConfig = {"configurable": {"thread_id": "desktop"}, "recursion_limit": 16}
++    config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "recursion_limit": 16}
+     telemetry = ActivityStream(activity, phase)
+     parts: list[str] = []
+     # Close unmatched calls from a previously interrupted turn without replaying their side effects.
+@@ -966,6 +969,14 @@ async def run_turn(
+     if selection_rewrite(prompt):
+         selected_names.add("selected_text")
+     replies: set[str] = set()
++    if observe:
++        observe(
++            {
++                "event": "shortlist",
++                "names": [tool.name for tool in tools],
++                "executable": sorted(selected_names),
++            }
++        )
+     repair: list[ToolMessage] = []
+     for message in reversed(history):
+         if isinstance(message, ToolMessage):
+@@ -987,6 +998,8 @@ async def run_turn(
+     progress = command_progress.set(telemetry.progress)
+     try:
+         async for event in graph.astream_events(inputs, config, version="v2"):
++            if observe:
++                observe(event)
+             telemetry.handle(event)
+             if event.get("metadata", {}).get("langgraph_node") != "synthesize":
+                 continue

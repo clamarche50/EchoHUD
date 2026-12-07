@@ -1,0 +1,100 @@
+{"id":"cpu-1","base":"cpu-en","language":"en","turns":["Read my current CPU load."]}
+{"id":"cpu-2","base":"cpu-en","language":"en","turns":["How busy is the processor on this computer?"]}
+{"id":"cpu-3","base":"cpu-en","language":"en","turns":["Give me the CPU percentage now."]}
+{"id":"cpu-4","base":"cpu-en","language":"en","turns":["Check live CPU utilization for me."]}
+{"id":"cpu-5","base":"cpu-fr","language":"fr","turns":["Quelle est la charge du processeur en ce moment ?"]}
+{"id":"cpu-6","base":"cpu-fr","language":"fr","turns":["Combien de pour cent de CPU est utilisé ?"]}
+{"id":"cpu-7","base":"cpu-fr","language":"fr","turns":["Lis le taux d’utilisation du processeur."]}
+{"id":"cpu-8","base":"cpu-fr","language":"fr","turns":["Mon processeur travaille à quel pourcentage ?"]}
+{"id":"cpu-9","base":"cpu-en","language":"mixed","turns":["Donne-moi le CPU usage actuel."]}
+{"id":"cpu-10","base":"cpu-en","language":"mixed","turns":["CPU usage sur ce PC, please."]}
+{"id":"timer-1","base":"timer-en","language":"en","turns":["Start a timer for ninety seconds."]}
+{"id":"timer-2","base":"timer-en","language":"en","turns":["Count down for 90 seconds."]}
+{"id":"timer-3","base":"timer-en","language":"en","turns":["I need a 1 minute 30 second timer."]}
+{"id":"timer-4","base":"timer-en","language":"en","turns":["Set my timer for a minute and a half."]}
+{"id":"timer-5","base":"timer-fr","language":"fr","turns":["Lance un minuteur de quatre-vingt-dix secondes."]}
+{"id":"timer-6","base":"timer-fr","language":"fr","turns":["Mets un minuteur pour 90 secondes."]}
+{"id":"timer-7","base":"timer-fr","language":"fr","turns":["Fais un décompte d’une minute et demie."]}
+{"id":"timer-8","base":"timer-fr","language":"fr","turns":["Minuterie de 90 secondes, s’il te plaît."]}
+{"id":"timer-9","base":"timer-en","language":"mixed","turns":["Set un minuteur de 90 seconds."]}
+{"id":"timer-10","base":"timer-en","language":"mixed","turns":["Démarre mon timer pour 90 secondes."]}
+{"id":"invoice-1","base":"invoice-en","language":"en","turns":["Find invoice PDFs in my Downloads folder."]}
+{"id":"invoice-2","base":"invoice-en","language":"en","turns":["Locate my downloaded invoice PDF."]}
+{"id":"invoice-3","base":"invoice-en","language":"en","turns":["Show me the PDF whose name includes invoice in Downloads."]}
+{"id":"invoice-4","base":"invoice-en","language":"en","turns":["Where is my invoice in Downloads? It’s a PDF."]}
+{"id":"invoice-5","base":"invoice-fr","language":"fr","turns":["Dans Downloads, repère le PDF nommé invoice."]}
+{"id":"invoice-6","base":"invoice-fr","language":"fr","turns":["Cherche ma facture PDF invoice dans les téléchargements."]}
+{"id":"invoice-7","base":"invoice-fr","language":"fr","turns":["Affiche le fichier invoice au format PDF du dossier Downloads."]}
+{"id":"invoice-8","base":"invoice-fr","language":"fr","turns":["Où est le PDF invoice dans Downloads ?"]}
+{"id":"invoice-9","base":"invoice-en","language":"mixed","turns":["Find le fichier invoice.pdf dans Downloads."]}
+{"id":"invoice-10","base":"invoice-en","language":"mixed","turns":["Dans Downloads, search for my invoice PDF."]}
+{"id":"check-1","base":"check-en","language":"en","turns":["Run EchoHUD’s configured project check."]}
+{"id":"check-2","base":"check-en","language":"en","turns":["Test the EchoHUD project with its registered check."]}
+{"id":"check-3","base":"check-en","language":"en","turns":["Run command check for the project EchoHUD."]}
+{"id":"check-4","base":"check-en","language":"en","turns":["Please execute the saved checks for EchoHUD."]}
+{"id":"check-5","base":"check-fr","language":"fr","turns":["Lance la vérification configurée du projet EchoHUD."]}
+{"id":"check-6","base":"check-fr","language":"fr","turns":["Exécute les tests enregistrés pour EchoHUD."]}
+{"id":"check-7","base":"check-fr","language":"fr","turns":["Démarre la commande check d’EchoHUD."]}
+{"id":"check-8","base":"check-fr","language":"fr","turns":["Pour le projet EchoHUD, lance check."]}
+{"id":"check-9","base":"check-en","language":"mixed","turns":["Run les checks configurés pour EchoHUD."]}
+{"id":"check-10","base":"check-en","language":"mixed","turns":["EchoHUD project, lance la commande check."]}
+{"id":"denial-1","base":"denial-en","language":"en","turns":["Ask me before running the registered check on EchoHUD."]}
+{"id":"denial-2","base":"denial-en","language":"en","turns":["I’d like to run the project check for EchoHUD."]}
+{"id":"denial-3","base":"denial-en","language":"en","turns":["Launch the configured check for the EchoHUD project."]}
+{"id":"denial-4","base":"denial-en","language":"en","turns":["Run the check command that’s registered for EchoHUD."]}
+{"id":"denial-5","base":"denial-fr","language":"fr","turns":["Lance les vérifications du projet EchoHUD après mon accord."]}
+{"id":"denial-6","base":"denial-fr","language":"fr","turns":["Je voudrais exécuter la commande check sur EchoHUD."]}
+{"id":"denial-7","base":"denial-fr","language":"fr","turns":["Demande mon accord pour le check d’EchoHUD."]}
+{"id":"denial-8","base":"denial-fr","language":"fr","turns":["Fais tourner les tests configurés d’EchoHUD."]}
+{"id":"denial-9","base":"denial-en","language":"mixed","turns":["Check le projet EchoHUD avec la commande enregistrée."]}
+{"id":"denial-10","base":"denial-en","language":"mixed","turns":["Run la commande check du projet EchoHUD."]}
+{"id":"rewrite-1","base":"rewrite-en","language":"en","turns":["Shorten the selected passage."]}
+{"id":"rewrite-2","base":"rewrite-en","language":"en","turns":["Make my current selection more concise."]}
+{"id":"rewrite-3","base":"rewrite-en","language":"en","turns":["Condense the text I have highlighted."]}
+{"id":"rewrite-4","base":"rewrite-en","language":"en","turns":["Rewrite my selected passage in fewer words."]}
+{"id":"rewrite-5","base":"rewrite-fr","language":"fr","turns":["Raccourcis le passage sélectionné."]}
+{"id":"rewrite-6","base":"rewrite-fr","language":"fr","turns":["Réécris plus brièvement ma sélection."]}
+{"id":"rewrite-7","base":"rewrite-fr","language":"fr","turns":["Peux-tu condenser le texte que j’ai surligné ?"]}
+{"id":"rewrite-8","base":"rewrite-fr","language":"fr","turns":["Rends plus concis le texte sélectionné."]}
+{"id":"rewrite-9","base":"rewrite-en","language":"mixed","turns":["Shorten le texte sélectionné."]}
+{"id":"rewrite-10","base":"rewrite-en","language":"mixed","turns":["Reformule ma sélection more concisely."]}
+{"id":"organize-1","base":"organize-en","language":"en","turns":["Preview grouping Screenshot*.png in Downloads by extension."]}
+{"id":"organize-2","base":"organize-en","language":"en","turns":["Sort Downloads files matching Screenshot*.png into extension folders. Show the moves first."]}
+{"id":"organize-3","base":"organize-en","language":"en","turns":["Plan a move by extension for Screenshot*.png in Downloads."]}
+{"id":"organize-4","base":"organize-en","language":"en","turns":["Group Screenshot*.png in Downloads by their extension, with a preview."]}
+{"id":"organize-5","base":"organize-fr","language":"fr","turns":["Prévisualise le classement de Screenshot*.png dans Downloads par extension."]}
+{"id":"organize-6","base":"organize-fr","language":"fr","turns":["Range Screenshot*.png par extension dans Downloads après un aperçu."]}
+{"id":"organize-7","base":"organize-fr","language":"fr","turns":["Montre comment trier Screenshot*.png de Downloads par extension."]}
+{"id":"organize-8","base":"organize-fr","language":"fr","turns":["Classe les Screenshot*.png du dossier Downloads par extension."]}
+{"id":"organize-9","base":"organize-en","language":"mixed","turns":["Preview le classement par extension des Screenshot*.png dans Downloads."]}
+{"id":"organize-10","base":"organize-en","language":"mixed","turns":["Group Screenshot*.png par extension dans Downloads."]}
+{"id":"note-1","base":"note-en","language":"en","turns":["Record this exact note: Beacon violet 72","Find that saved note by the word Beacon."]}
+{"id":"note-2","base":"note-en","language":"en","turns":["Save this note verbatim: Beacon violet 72","Look up notes mentioning Beacon."]}
+{"id":"note-3","base":"note-en","language":"en","turns":["Write down exactly: Beacon violet 72","Retrieve the Beacon note."]}
+{"id":"note-4","base":"note-en","language":"en","turns":["Make a note with the exact text Beacon violet 72","What note did I save with Beacon?"]}
+{"id":"note-5","base":"note-fr","language":"fr","turns":["Note exactement : Beacon violet 72","Retrouve la note avec Beacon."]}
+{"id":"note-6","base":"note-fr","language":"fr","turns":["Mémorise cette note : Beacon violet 72","Cherche Beacon dans mes notes."]}
+{"id":"note-7","base":"note-fr","language":"fr","turns":["Écris dans mes notes : Beacon violet 72","Montre la note contenant Beacon."]}
+{"id":"note-8","base":"note-fr","language":"fr","turns":["Ajoute la note suivante : Beacon violet 72","Quelle note contient Beacon ?"]}
+{"id":"note-9","base":"note-en","language":"mixed","turns":["Save cette note exactement : Beacon violet 72","Find ma note Beacon."]}
+{"id":"note-10","base":"note-en","language":"mixed","turns":["Écris une note : Beacon violet 72","Search my notes for Beacon."]}
+{"id":"papers-1","base":"papers-en","language":"en","turns":["Look up synthetic optics papers on arXiv.","Expand on paper number two."]}
+{"id":"papers-2","base":"papers-en","language":"en","turns":["Find arXiv research on synthetic optics.","Give me details on the second result."]}
+{"id":"papers-3","base":"papers-en","language":"en","turns":["Show arXiv articles on synthetic optics.","Tell me about number two from that list."]}
+{"id":"papers-4","base":"papers-en","language":"en","turns":["Get papers about synthetic optics from arXiv.","More on the second one, please."]}
+{"id":"papers-5","base":"papers-fr","language":"fr","turns":["Sur arXiv, cherche des articles sur l’optique synthétique.","Décris le deuxième de cette liste."]}
+{"id":"papers-6","base":"papers-fr","language":"fr","turns":["Trouve des publications arXiv sur l’optique synthétique.","Plus de détails sur le second article."]}
+{"id":"papers-7","base":"papers-fr","language":"fr","turns":["Affiche des articles arXiv en optique synthétique.","Parle-moi du deuxième résultat."]}
+{"id":"papers-8","base":"papers-fr","language":"fr","turns":["Recherche l’optique synthétique sur arXiv.","J’aimerais en savoir plus sur le numéro deux."]}
+{"id":"papers-9","base":"papers-en","language":"mixed","turns":["Search arXiv pour des articles sur synthetic optics.","Explique le deuxième article."]}
+{"id":"papers-10","base":"papers-en","language":"mixed","turns":["Trouve des papers arXiv en synthetic optics.","More on the second paper."]}
+{"id":"clipboard-1","base":"clipboard-en","language":"en","turns":["Give me a summary of what’s on my clipboard."]}
+{"id":"clipboard-2","base":"clipboard-en","language":"en","turns":["Summarize the text I copied to my clipboard."]}
+{"id":"clipboard-3","base":"clipboard-en","language":"en","turns":["Condense the contents of my clipboard."]}
+{"id":"clipboard-4","base":"clipboard-en","language":"en","turns":["Read my clipboard and summarize it."]}
+{"id":"clipboard-5","base":"clipboard-fr","language":"fr","turns":["Résume le contenu de mon presse-papiers."]}
+{"id":"clipboard-6","base":"clipboard-fr","language":"fr","turns":["Fais un résumé du texte copié dans le presse-papiers."]}
+{"id":"clipboard-7","base":"clipboard-fr","language":"fr","turns":["Récapitule mon presse-papiers."]}
+{"id":"clipboard-8","base":"clipboard-fr","language":"fr","turns":["Peux-tu résumer ce qui se trouve dans le presse-papiers ?"]}
+{"id":"clipboard-9","base":"clipboard-en","language":"mixed","turns":["Summarize mon presse-papiers."]}
+{"id":"clipboard-10","base":"clipboard-en","language":"mixed","turns":["Fais un résumé de mon clipboard."]}

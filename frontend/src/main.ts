@@ -1,8 +1,11 @@
+import {documentControls} from "./task_work";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Client, type CardEvent, type Contact } from "./ws_client";
+import { Client, type AudioControls, type CardEvent, type Contact } from "./ws_client";
 import { runtimePhase, Visualizer } from "./visualizer";
 import { ActivityTicker } from "./activity_ticker";
+import { WorkspaceView } from "./workspace";
+import { bookmarkControls } from "./bookmarks";
 import "./styles.css";
 
 function el<T extends HTMLElement>(selector: string): T {
@@ -25,6 +28,77 @@ const threshold = el<HTMLInputElement>("#threshold"),
 let pending = "",
   connected = false;
 const main = el("main"), cards = el("#cards");
+const workspace = new WorkspaceView();
+const taskSelect = el<HTMLSelectElement>("#active-task");
+const taskTitle = el<HTMLInputElement>("#task-title");
+const requests = new Set<string>();
+function workspaceCommand(operation: string, values: Record<string, unknown>): string | undefined {
+  const current = workspace.current;
+  if (!current) return;
+  const id = crypto.randomUUID();
+  if (client.send("workspace", {operation, epoch: current.epoch, expected_task: current.active,
+    command_id: id, ...values})) { requests.add(id); return id; }
+}
+const documents = documentControls(workspaceCommand);
+const bookmarks = bookmarkControls(el, workspaceCommand);
+const groceryStatus = el("#grocery-status");
+const groceryItems = el<HTMLTextAreaElement>("#grocery-items");
+const groceryLocation = el<HTMLInputElement>("#grocery-location");
+const groceryDevice = el<HTMLButtonElement>("#grocery-device");
+groceryDevice.hidden = !navigator.geolocation;
+groceryDevice.onclick = () => {
+  const original = groceryLocation.value, task = workspace.current?.active;
+  groceryDevice.disabled = true;
+  groceryStatus.textContent = "Locating device…";
+  navigator.geolocation.getCurrentPosition(position => {
+    groceryDevice.disabled = false;
+    if (workspace.current?.active !== task || groceryLocation.value !== original) return;
+    const {latitude, longitude, accuracy} = position.coords;
+    groceryLocation.value = latitude.toFixed(5) + ", " + longitude.toFixed(5);
+    groceryStatus.textContent = "Device location accuracy: about " + Math.ceil(accuracy) + " m.";
+  }, () => {
+    groceryDevice.disabled = false;
+    groceryStatus.textContent = "Device location unavailable. Enter an area or leave it blank for approximate IP location.";
+  }, {timeout: 8000, maximumAge: 60000});
+};
+let groceryCommand: string | undefined;
+el<HTMLFormElement>("#grocery-form").onsubmit = event => {
+  event.preventDefault();
+  if (groceryCommand || groceryDevice.disabled) return;
+  const items = groceryItems.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!items.length || items.length > 20 || items.some(item => item.length > 80)) {
+    groceryStatus.textContent = "Enter 1–20 items, each up to 80 characters.";
+    return;
+  }
+  const location = groceryLocation.value.trim();
+  groceryCommand = workspaceCommand("grocery_search", {request: {items, location}});
+  groceryStatus.textContent = groceryCommand ? "Preparing search…" : "Reconnect to search.";
+};
+taskSelect.onchange = () => {
+  workspaceCommand("switch", {task_id: taskSelect.value});
+  taskSelect.value = workspace.current?.active ?? "";
+};
+el<HTMLFormElement>("#workspace").onsubmit = e => {
+  e.preventDefault();
+  if (taskTitle.value.trim()) workspaceCommand("create", {title: taskTitle.value.trim()});
+};
+function renderConflicts(): void {
+  const holder = el("#local-drafts");
+  holder.replaceChildren();
+  for (const [key, edit] of workspace.conflicts()) {
+    const article = document.createElement("article"), title = document.createElement("h2");
+    title.textContent = edit.title + " · unsent edit";
+    const text = document.createElement("textarea");
+    text.readOnly = true;
+    text.value = edit.body;
+    text.setAttribute("aria-label", "Recovered text");
+    const discard = document.createElement("button");
+    discard.textContent = "Discard local edit";
+    discard.onclick = () => { workspace.discard(key); renderConflicts(); };
+    article.append(title, text, discard);
+    holder.append(article);
+  }
+}
 let lastSize = "";
 let keepCollapsed = false;
 let startupMessage = "";
@@ -80,7 +154,7 @@ el("#contact-open").onclick = () => { contacts.clear(); loadContacts(false); };
 el("#contact-more").onclick = () => loadContacts(true);
 filterInput.oninput = renderGuests;
 async function allowSourceFocus(): Promise<void> {
-  if (isTauri() && backendPid) {
+  if (!workspace.current && isTauri() && backendPid) {
     await invoke("allow_source_focus", { pid: backendPid }).catch(() => {});
   }
 }
@@ -106,13 +180,49 @@ function showCard(event: CardEvent): void {
   const article = document.createElement("article");
   article.id = "card-" + event.card_id;
   const title = document.createElement("h2");
-  title.textContent = event.title;
+  title.textContent = event.position ? event.position + ". " + event.title : event.title;
   const body = document.createElement(event.editable ? "textarea" : "p");
   if (body instanceof HTMLTextAreaElement) {
-    body.value = event.body;
+    body.value = workspace.body(event);
+    body.oninput = () => workspace.edit(event, body.value);
     body.setAttribute("aria-label", event.title);
   } else body.textContent = event.body;
   article.append(title, body);
+  if (workspace.current?.bookmarks && event.list_id && event.position) {
+    const add = document.createElement("button");
+    add.textContent = "Add file to bookmark";
+    add.onclick = () => {
+      trace.hidden = false;
+      toggle.setAttribute("aria-expanded","true");
+      bookmarks.addFile(event.body);
+      resize();
+    };
+    article.append(add);
+  }
+  if (workspace.current?.bookmarks && event.bookmark_editor) {
+    const open = document.createElement("button");
+    open.textContent = "Open bookmark form";
+    const id = event.bookmark_editor;
+    open.onclick = () => {
+      trace.hidden = false;
+      toggle.setAttribute("aria-expanded","true");
+      bookmarks.edit(id);
+      resize();
+    };
+    article.append(open);
+  }
+  if (event.restored) {
+    const note = document.createElement("p");
+    note.textContent = "Saved result. Request a fresh preview to run an action.";
+    article.append(note);
+  }
+  if (workspace.current && !event.clarification && body instanceof HTMLTextAreaElement) {
+    const save = document.createElement("button");
+    save.textContent = "Save draft";
+    save.onclick = () => workspaceCommand("save_draft", {card_id: event.card_id,
+      revision: event.revision ?? 1, body: body.value});
+    article.append(save);
+  }
   if (event.clarification && body instanceof HTMLTextAreaElement) {
     body.maxLength = 2000;
     body.placeholder = "Type your reply";
@@ -142,7 +252,17 @@ function showCard(event: CardEvent): void {
     };
     article.append(button);
   }
-  cards.prepend(article);
+  const sameList = event.list_id && Array.from(cards.children).filter(
+    (other): other is HTMLElement => other instanceof HTMLElement && other.dataset.list === event.list_id);
+  if (event.list_id && event.position && sameList) {
+    article.dataset.list = event.list_id;
+    article.dataset.position = String(event.position);
+    const later = sameList.find(other => Number(other.dataset.position) > event.position!);
+    const last = sameList.at(-1);
+    if (later) later.before(article);
+    else if (last) last.after(article);
+    else cards.prepend(article);
+  } else cards.prepend(article);
   resize();
 }
 function settings(): void {
@@ -150,6 +270,30 @@ function settings(): void {
   client.send("calendar_account", {action: "status"});
   resize();
 }
+let audio: AudioControls | undefined;
+function renderControls(value?: AudioControls): void {
+  audio = value;
+  el("#source").hidden = !value?.source_label;
+  el("#source").textContent = value?.source_label ? "Source · " + value.source_label : "";
+  el("#floor").hidden = !value?.can_listen;
+  el("#silence").hidden = !value?.audio_enabled;
+  el("#cancel-task").hidden = !value?.generation_id;
+}
+let pinId: string | undefined;
+function prepareSource(): void {
+  if (!workspace.current || document.hasFocus()) return;
+  pinId = crypto.randomUUID();
+  client.send("pin_source", {pin_id: pinId});
+}
+function floorCommand(action: "take_floor" | "stop_audio" | "cancel_task"): void {
+  if (audio) client.send(action, {task_id: audio.task_id, generation_id: audio.generation_id,
+    ...(action === "take_floor" && pinId ? {pin_id: pinId} : {})});
+  pinId = undefined;
+}
+el("#floor").onpointerenter = prepareSource;
+el("#floor").onclick = () => floorCommand("take_floor");
+el("#silence").onclick = () => floorCommand("stop_audio");
+el("#cancel-task").onclick = () => floorCommand("cancel_task");
 function controls(online: boolean): void {
   connected = online;
   el<HTMLFieldSetElement>("#calendars").disabled = !online;
@@ -164,6 +308,36 @@ const client = new Client(
       if (dialog.open) client.send("calendar_account", {action: "status"});
     }
     switch (event.type) {
+      case "workspace_snapshot": {
+        if (!workspace.snapshot(event)) break;
+        bookmarks.snapshot(event);
+        documents.snapshot(event.active, event.task_work === true);
+        el("#groceries").hidden = event.grocery_search !== true;
+        el("#workspace").hidden = false;
+        taskSelect.replaceChildren(...event.tasks.map(t => new Option(t.title, t.task_id)));
+        taskSelect.value = event.active;
+        const ids = new Set(event.cards.map(c => "card-" + c.card_id));
+        for (const article of Array.from(cards.children)) if (!ids.has(article.id)) article.remove();
+        for (const card of event.cards) showCard(card);
+        renderConflicts();
+        resize();
+        break;
+      }
+      case "workspace_ack":
+        if (documents.ack(event.command_id,event.detail)) { requests.delete(event.command_id); break; }
+        if (event.command_id === groceryCommand) {
+          groceryStatus.textContent = event.detail;
+          requests.delete(event.command_id);
+          groceryCommand = undefined;
+          break;
+        }
+        bookmarks.ack(event.command_id,event.accepted,event.detail);
+        if (requests.delete(event.command_id)) el("#workspace-status").textContent =
+          event.detail || (event.accepted ? "Saved." : "Refresh and try again.");
+        break;
+      case "audio_controls":
+        renderControls(event);
+        break;
       case "agent_state":
         hasAgentStates = true;
         if (!muted || (event.state !== "idle" && event.state !== "listening")) {
@@ -277,6 +451,17 @@ const client = new Client(
     }
   },
   () => {
+    renderControls();
+    workspace.disconnect();
+    bookmarks.offline();
+    groceryCommand = undefined;
+    groceryStatus.textContent = "";
+    el("#groceries").hidden = true;
+    documents.snapshot("",false);
+    pinId = undefined;
+    requests.clear();
+    el("#workspace").hidden = true;
+    el("#local-drafts").replaceChildren();
     cards.replaceChildren();
     listening = false;
     hasAgentStates = false;
@@ -337,8 +522,11 @@ if (isTauri()) {
   minimize.hidden = false;
   minimize.onclick = () => { void invoke("set_hud_visible", { visible: false }); };
   void listen<string>("tray-action", ({ payload }) => {
+    if (payload === "prepare-listen") prepareSource();
     if (payload === "settings") settings();
-    if (payload === "listen") client.send("trigger_listen");
+    if (payload === "listen") {
+      if (audio) floorCommand("take_floor"); else client.send("trigger_listen");
+    }
     if (payload === "mute") client.send("toggle_mute");
   });
 }

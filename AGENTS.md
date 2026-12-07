@@ -87,3 +87,8 @@ Build **EchoHUD**, an open-source, 100% local, cross-platform (Windows, Linux, m
 6. Diagnose and correct failures.
 7. Run regression evaluations.
 8. Document implementation decisions and limitations.
+
+For agent routing, approval, grounding or streaming changes, keep deterministic CI offline and compare
+the fixed synthetic cases before and after the change. For authorized hosted runs, inspect failed
+episodes and their child runs with LangSmith MCP. Record dataset version, experiment IDs, and
+fixture versus native coverage. See `docs/LANGSMITH_EVALUATION.md`.

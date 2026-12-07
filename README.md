@@ -78,7 +78,15 @@ Choose **Settings > Speech recognition** to switch between faster English-only r
 
 For names with local spellings, add one name per line to `speech-vocabulary.txt` beside `config.yaml`, saved as UTF-8. For example, add `Gare du Palais` and `Château Frontenac` on separate lines. EchoHUD reads these optional spelling hints on each utterance. Review the two place names in the Maps approval before opening a route.
 
-Open `http://127.0.0.1:8765/health` to inspect the backend. A degraded status includes the audio initialization error. Check OS microphone permission and device selection, then restart the backend. During playback, say **stop** on its own to request an interruption. Click **Stop** or say **yes** to confirm. EchoHUD returns to standby and keeps the written response visible. Other speech is ignored.
+Open `http://127.0.0.1:8765/health` to inspect the backend. A degraded status includes the audio initialization error. Check OS microphone permission and device selection, then restart the backend.
+
+During playback, click **Stop** or say **stop** to silence this response immediately and hold remaining foreground actions. The written answer can finish in the HUD. Saying **stop talking** silences only the voice. EchoHUD also recognizes **arrête** and **arrête de parler**. Click **Listen** on the HUD or in the tray to give a correction. In the expanded response, **Cancel task** ends remaining foreground work. Completed actions and independently scheduled timers can still have effects.
+
+Local inference defaults to loopback. Setting both `agent.allow_remote_inference: true` and a nonlocal `agent.ollama_base_url` lets the graph send conversation history and tool results to that server. Screen, selection, and Git drafting helpers require loopback.
+
+Expand the HUD to create or switch tasks. **Desktop** retains your existing conversation and notebook. Each new task keeps its own conversation, notes and result cards. Choose **Save draft** to keep an edit across backend restarts. Restored results require a fresh preview before an action. An unsent card edit survives a socket reconnect while the HUD stays open. If another client revised or closed the card, the recovered text stays available to select and copy.
+
+Under **Work bookmarks**, enter a name, a next step and any decision notes. Add an absolute document path, a supplied HTTP(S) URL, `project:name`, `app:name` or `layout:name` on its own line. File search cards also offer **Add file to bookmark**. Saving fingerprints the explicitly selected local documents, up to 32 MiB per file. **Resume** switches to the bookmark’s task, checks the resources and shows what changed. Click an individual **Open** button to request a launch or restore. A dirty Git tree requires review. Web addresses are saved as links. Use **Edit** to revise the bookmark or **Delete** to remove its stored record.
 
 ## Settings, storage, and custom wake words
 
@@ -129,9 +137,31 @@ Searches, screen questions, Git inspection and media keys can run immediately. F
 
 ## Chrome and weather
 
-Try "Open a new Chrome tab", "Open example.org in a new window", or "Open the first paper in Chrome" after an arXiv search. Approve the launch in the HUD or by voice. Google Chrome must be installed.
+“Open a Chrome page” and “Open a new Chrome window” launch a blank tab or window directly. Opening a specific site or paper still shows the destination for approval.
+
+Try “Open example.org in a new window” or “Open the first paper in Chrome” after an arXiv search. Google Chrome must be installed.
+
+### Voice dictation
+
+Say “Start dictation” and wait for **Dictating**. Speak across pauses and say **Stop transcribing** to finish. To choose the ending, say “Transcribe my speech until I say blue lantern”. Choose a phrase you will not use in the body. Local recognition produces an editable **Transcription** card. Click **Copy** for the clipboard. During dictation spoken commands are recorded as text.
+
+### Forecasts
 
 Try “What wind is forecast for Québec City tomorrow?” or “Will it rain in Tokyo on Friday afternoon?” EchoHUD uses [Open-Meteo](https://open-meteo.com/) for worldwide current conditions and forecasts up to 16 days including today. Its public API is [free for non-commercial use](https://open-meteo.com/en/pricing) and works without an account or API key. Forecasts include temperatures, conditions, precipitation chances, wind speed, direction and gusts in the destination’s time zone. Daily summaries report maximum wind and prevailing direction, with noon and evening conditions. Omit the time for current conditions. Specify a city and country or coordinates. If you omit the location, approval allows ipwho.is to estimate it from your public IP and Open-Meteo to receive the coordinates. A VPN can affect the estimate. If Open-Meteo rate-limits forecasts, EchoHUD sends the coordinates to [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) and reuses its cached forecast until expiry. The backup reports available forecast samples for up to about 10 days. Gusts and precipitation probabilities depend on regional coverage. MET Norway data are provided under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with times and units converted for display.
+
+## Nearby grocery prices
+
+Say “Find the best deal on beer near me” or “Compare milk and eggs in Québec City.” For a written list, expand the HUD, open **Grocery deals**, enter one item per line and choose **Compare prices**. Include brands or package sizes if they matter. Approve the lookup in the HUD. The list supports up to 20 items.
+
+An empty location uses the same approximate IP location as weather. A city uses its centre. A Canadian postal code uses its three-character postal-area centre. For a more precise 5 km circle, enter coordinates or choose **Use device location** and grant location access. Distances are straight-line distances.
+
+EchoHUD compares branch-specific prices observed during the past seven days in [Open Prices](https://prices.openfoodfacts.net/), a community database from Open Food Facts. Results show the source, date and nearby branch. Comparable packages are ranked by price per litre, kilogram or item. Other packages are ranked by checkout price in a separate group. Coverage depends on local contributions. In Québec, matches from [Bidou’s weekly flyers](https://bidou.store/flux/rabais-qc.xml) appear as provincial leads with their publication dates.
+
+For additional live Maxi prices, set `ECHOHUD_REEF_API_KEY` in the backend process environment before launching EchoHUD. This optional provider uses account credits. The approval shows the maximum for a search. EchoHUD checks up to three Maxi branches within the radius and uses their listed non-member shelf prices. [Maxi pricing API and account terms](https://reefapi.com/maxi-api)
+
+In Québec the keyless search also checks current public flyers for nearby Maxi, Provigo, Super C and Walmart branches. It shows the branch address and distance, the advertised price, its expiry and the product source. A chain flyer can differ from the price or stock at a particular branch. [Circulaires Québec](https://www.circulairesquebec.com/) · [All The Places branch data](https://www.alltheplaces.xyz/)
+
+For missing items, EchoHUD can send the item names and search area to Exa and list flyer pages to check. You can also say “Search the web for…” on other topics. After approval, the local model summarizes the retrieved excerpts and the HUD lists the sources. Public web search is keyless and rate-limited. [Exa search service](https://exa.ai/mcp)
 
 ## Desktop and developer workflows
 
@@ -146,7 +176,7 @@ The response panel opens when EchoHUD answers. Short replies have more reading s
 | “Pause the music.” / “Minimize this window.” | Sends a media key, or shows the target window for approval before changing it. |
 | “Find the definition of calculate in Website.” | Searches the registered repository. Python definitions use the AST. You can also ask for a regex search or a file listing. |
 | “Review my staged changes in Website.” | Shows the patch in the HUD and drafts a commit subject. Ask to commit to review the staged filenames and message before approving. |
-| “Make the selected paragraph friendlier.” | After approval, EchoHUD reads the highlighted text in the source app and shows an editable rewrite. Choose **Replace**, **Copy**, or **Cancel**. Replace checks the selection again and pastes via the clipboard. Reading aloud, summarizing, and translating also support selected text. |
+| “Make the selected paragraph friendlier.” | After approval, EchoHUD reads a verifiable selection and shows an editable rewrite. **Replace** checks the original control, selection range and text again. **Copy** copies the draft. If the selection cannot be verified, paste the intended text into the HUD. |
 | “Find the PDF in Downloads with invoice in its name from yesterday.” | Searches Downloads, Documents or Desktop and their subfolders. Up to five recent matches include **Show in folder** and, for supported documents, **Open**. The date uses file creation time when available and modification time otherwise. |
 | “Put my browser on the left and Notepad on the right.” | Tiles two visible windows on the primary display. Ask for visible window titles to resolve ambiguous matches. “Save my window layout as Writing” records positions locally. “Restore my Writing layout” repositions matching open windows. |
 | “Remind me Friday at 3 PM to submit my timesheet.” | Saves a dated reminder locally. The running backend announces it and offers **Done** or **Snooze 10 min** in the HUD. Overdue reminders appear on the next launch. “List my reminders” includes snoozed items. |
@@ -159,9 +189,20 @@ The response panel opens when EchoHUD answers. Short replies have more reading s
 
 **Project setup.** EchoHUD has a built-in profile when launched from a source installation. For other repositories, copy the commented `projects` example from [config.example.yaml](config.example.yaml) into your user `config.yaml`, set the project directory and commands, and restart the backend. Each command is a list containing the executable followed by its arguments. Configure commands you trust. The default editor is VS Code's `code` launcher. On Linux the default terminal launcher is `x-terminal-emulator`. Set `editor` and `terminal` to suit your desktop. The optional `layout` value names a layout saved by voice.
 
-**Selection and window support.** Leave the source app active with the passage highlighted while asking. Windows uses UI Automation and macOS uses Accessibility for selected text. The source app must expose its selection. On Linux, selection reading uses the primary selection via `wl-paste` or `xclip`. Window placement and focus depend on the desktop session; X11 supports capabilities that Wayland compositors can restrict. Replace leaves the replacement text on the clipboard.
+**Selection and window support.** Highlight the passage and invoke EchoHUD from the source application. On Windows, EchoHUD can pin the range of a native Edit or RichEdit control before transcription and read that control through UI Automation after approval. The HUD and tray can retain a pre-focus source for four seconds. If that information is missing or expires, use the wake word from the source or supply the text in the HUD. Other editor types, macOS and Linux currently use the manual text fallback. Window placement and focus depend on the desktop session and its permissions.
 
 **Legacy Apps Script meeting links.** For an existing Apps Script connection, paste the updated [calendar bridge](scripts/google_calendar.gs) into Apps Script and deploy a new version of the same web app. Authorize the added external-request permission if prompted. The bridge uses Google's Calendar API on your behalf to read the next meeting's conference link. If Google reports that the Calendar API is disabled in your script's Cloud project, enable it there. Older deployments still provide titles and times.
+
+### Documents, routines and action receipts
+
+Open the workspace drawer and expand **Documents and routines**. Select up to eight local text, Markdown, CSV or PDF files by pasting one full path per line. The selection belongs to the active task. Use **Show task selection** to inspect the sources, aliases, decisions, vocabulary and watches saved with it.
+
+- **Compare two documents** shows anchored differences. **Check requirements** accepts filenames or literal values, one per line. An image-only PDF is marked **OCR needed**.
+- **Draft concise and warmer versions** generates two editable alternatives with local Ollama. Enter exact phrases to preserve. Review the differences before saving a new version. Numeric values, dates and links are checked when you adopt it.
+- **Preview a document pack** displays the actual files for approval. The saved folder contains the copies and a SHA-256 manifest. After a successful compare, checklist or pack, choose **Save routine** or **Save pack routine** to rehearse it later against a fresh selection.
+- **Watch selected files** creates an expiring watch while this task is active. Changes appear in a card. Check **Announce watch updates when EchoHUD is idle** for a short voice notification. The card records the last check after downtime.
+- **Show action receipts** displays document exports, file-move outcomes and registered project jobs. Review a file before retrying a partial move or undoing it. Cancel background jobs by job ID.
+- **Edit task speech vocabulary** saves spellings used during multilingual dictation. Choose the multilingual recognizer in Settings for French speech. The optional `speech.tts_french_voice` setting selects the French Kokoro voice.
 
 ## Connect Google Calendar or Outlook
 

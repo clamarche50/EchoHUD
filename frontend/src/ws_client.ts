@@ -20,8 +20,18 @@ export type Step = {
   status: "running" | "done" | "error";
   elapsed_ms: number | null;
 };
+export type AudioControls = {
+  type: "audio_controls"; task_id: string; turn_id: string | null; generation_id: string | null;
+  can_listen: boolean; audio_enabled: boolean; effects_held: boolean;
+  input_mode?: "standby" | "listening" | "approval" | "busy" | "muted" | "unavailable";
+  playback?: "quiet" | "playing" | "stopped";
+  source_label?: string;
+};
 export type ServerEvent =
   | AgentState
+  | AudioControls
+  | WorkspaceSnapshot
+  | {type: "workspace_ack"; command_id: string; accepted: boolean; detail: string}
   | {type: "meeting_contacts"; action_id: string; contacts: Contact[]; more: boolean; detail: string}
   | {type: "calendars"; linked: Record<string, string>; busy: boolean; detail: string}
   | CardEvent
@@ -56,8 +66,23 @@ export type Contact = {name: string; email: string};
 export type CardEvent = {
   type: "card"; card_id: string; title: string; body: string;
   clarification?: boolean; choices: string[]; editable: boolean; removed: boolean;
+  artifact_id?: string | null; revision?: number; restored?: boolean;
+  list_id?: string | null; position?: number | null;
+  bookmark_editor?: string | null;
 };
+export type WorkspaceSnapshot = {
+  type: "workspace_snapshot"; version: 1; epoch: string; seq: number; active: string;
+  tasks: {task_id: string; title: string}[]; cards: CardEvent[];
+  bookmarks?: BookmarkInfo[];
+  grocery_search?: boolean;
+  task_work?: boolean;
+};
+export type BookmarkDraft = {title:string; next_step:string; notes:string; resources:string[]};
+export type BookmarkInfo = {bookmark_id:string; task_id:string; revision:number; title:string; draft:BookmarkDraft | null};
 type Action =
+  | "workspace"
+  | "pin_source"
+  | "stop_audio" | "take_floor" | "cancel_task"
   | "trigger_listen"
   | "toggle_mute"
   | "interrupt"
@@ -72,9 +97,36 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isEvent(value: unknown): value is ServerEvent {
+function isBookmark(value: unknown): boolean {
+  if (!object(value) || typeof value.bookmark_id !== "string" || typeof value.task_id !== "string"
+    || typeof value.title !== "string" || !Number.isSafeInteger(value.revision)) return false;
+  const draft = value.draft;
+  return draft === null || (object(draft) && typeof draft.title === "string"
+    && typeof draft.next_step === "string" && typeof draft.notes === "string"
+    && Array.isArray(draft.resources) && draft.resources.every((s:unknown) => typeof s === "string"));
+}
+
+export function isEvent(value: unknown): value is ServerEvent {
   if (!object(value)) return false;
   switch (value.type) {
+    case "workspace_ack":
+      return typeof value.command_id === "string" && typeof value.accepted === "boolean"
+        && typeof value.detail === "string";
+    case "workspace_snapshot":
+      return value.version === 1 && typeof value.epoch === "string" && typeof value.active === "string"
+        && (value.task_work === undefined || typeof value.task_work === "boolean")
+        && (value.grocery_search === undefined || typeof value.grocery_search === "boolean")
+        && (value.bookmarks === undefined || (Array.isArray(value.bookmarks) && value.bookmarks.every(isBookmark)))
+        && typeof value.seq === "number" && Number.isSafeInteger(value.seq) && value.seq >= 0
+        && Array.isArray(value.tasks) && value.tasks.every((t: unknown) => object(t)
+          && typeof t.task_id === "string" && typeof t.title === "string")
+        && Array.isArray(value.cards) && value.cards.every((c: unknown) => object(c) && c.type === "card" && isEvent(c));
+    case "audio_controls":
+      return typeof value.task_id === "string"
+        && (value.generation_id === null || typeof value.generation_id === "string")
+        && (value.turn_id === null || typeof value.turn_id === "string")
+        && (value.turn_id === null) === (value.generation_id === null)
+        && [value.audio_enabled, value.effects_held, value.can_listen].every(v => typeof v === "boolean");
     case "agent_state":
       return phases.some(p => p === value.state) && typeof value.label === "string"
         && [value.tool, value.run_id, value.arguments].every(v => v == null || typeof v === "string");
@@ -87,6 +139,9 @@ function isEvent(value: unknown): value is ServerEvent {
         && typeof value.busy === "boolean" && typeof value.detail === "string";
     case "card":
       return typeof value.card_id === "string" && typeof value.title === "string"
+        && (value.artifact_id == null || typeof value.artifact_id === "string")
+        && (value.revision === undefined || (typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 1))
+        && (value.restored === undefined || typeof value.restored === "boolean")
         && typeof value.body === "string" && typeof value.editable === "boolean"
         && typeof value.removed === "boolean" && Array.isArray(value.choices)
         && value.choices.every((item: unknown) => typeof item === "string");
@@ -146,12 +201,14 @@ export class Client {
   private retry = 250;
 
   constructor(
-    private receive: (event: ServerEvent) => void,
-    private offline: () => void,
-  ) {}
+    receive: (event: ServerEvent) => void,
+    offline: () => void,
+  ) { this.receive = receive; this.offline = offline; }
+  private receive: (event: ServerEvent) => void;
+  private offline: () => void;
 
   connect(): void {
-    const ws = new WebSocket("ws://127.0.0.1:8765/ws?agent_state=1");
+    const ws = new WebSocket("ws://127.0.0.1:8765/ws?agent_state=1&audio_controls=1&workspace=1");
     this.socket = ws;
     ws.onmessage = ({ data }: MessageEvent<string>) => {
       let event: unknown;

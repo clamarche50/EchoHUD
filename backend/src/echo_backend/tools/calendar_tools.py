@@ -20,6 +20,7 @@ from icalendar import Calendar, Event
 from echo_backend import calendar_accounts, calendar_oauth
 from echo_backend.calendar_display import calendar_row, calendar_time
 from echo_backend.config import DATA_DIR
+from echo_backend.foreground import action_id, check_effect
 
 approved_accounts: ContextVar[tuple[calendar_accounts.Account, ...] | None] = ContextVar(
     "approved_calendar_accounts", default=None
@@ -110,11 +111,20 @@ def append_local(event: Event) -> None:
     path = local_file()
     with FileLock(str(path) + ".lock", timeout=5):
         calendar = load_local(path)
+        for saved in calendar.walk("VEVENT"):
+            if str(saved.get("uid")) == str(event.get("uid")):
+                if all(
+                    saved[k].to_ical() == event[k].to_ical()
+                    for k in ("SUMMARY", "DTSTART", "DTEND")
+                ):
+                    return
+                raise UnconfirmedWrite("The saved event changed. Review the local calendar.")
         calendar.add_component(event)
         with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
             temp = Path(stream.name)
             stream.write(calendar.to_ical())
         try:
+            check_effect()
             temp.replace(path)
         finally:
             temp.unlink(missing_ok=True)
@@ -243,6 +253,7 @@ async def linked_create(
             if row:
                 attempt = row[0]
             else:
+                check_effect()
                 attempt = uuid4().hex
                 with db:
                     db.execute("INSERT INTO writes VALUES (?,?,0)", (intent, attempt))
@@ -299,7 +310,7 @@ async def calendar_create(
     targets, guests = meeting_target(linked, meeting, attendees)
     if targets:
         return await linked_create(targets, title, begin, finish, meeting, guests)
-    uid = str(uuid4())
+    uid = action_id.get() or str(uuid4())
     event = Event()
     for key, value in (
         ("uid", uid),
@@ -314,11 +325,16 @@ async def calendar_create(
         cal = new_calendar()
         cal.add_component(event)
         async with client() as session:
+            check_effect()
             response = await session.put(
                 f"{url.rstrip('/')}/{uid}.ics",
                 content=cal.to_ical(),
                 headers={"Content-Type": "text/calendar", "If-None-Match": "*"},
             )
+            if response.status_code == 412:
+                raise UnconfirmedWrite(
+                    "An event with this identity already exists. Review the calendar."
+                )
             response.raise_for_status()
     else:
         await asyncio.to_thread(append_local, event)

@@ -1,6 +1,7 @@
 """Launch Google Chrome with a validated web URL using the platform installation."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -8,8 +9,21 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlencode, urlsplit
 
+from echo_backend.foreground import check_effect
+
 TravelMode = Literal["driving", "walking", "bicycling", "transit"]
 
+
+def blank_chrome_request(prompt: str) -> bool | None:
+    """Return the window preference only for an explicit, destination-free launch."""
+    match = re.fullmatch(
+        r"(?:(?:please|can you|could you) )?(?:open|launch|start) "
+        r"(?:(?:a|an|the) )?(?:(?:new|blank) )?(?:google )?chrome"
+        r"(?: (?:web (?:navigation )?)?(tab|page|window|browser))?|"
+        r"(?:please )?open (?:a |the )?(?:new |blank )?(tab|page|window) in (?:google )?chrome",
+        prompt.strip().rstrip(".!?").casefold(),
+    )
+    return "window" in match.groups() if match else None
 
 def maps_url(place: str, directions: bool, origin: str, mode: TravelMode | None) -> str:
     place, origin = place.strip(), origin.strip()
@@ -84,6 +98,7 @@ def open_chrome(url: str = "", new_window: bool = False) -> str:
         # Validate the port before handing the URL to Chrome.
         _ = parsed.port
     exe = chrome_executable()
+    check_effect()
     if sys.platform == "darwin":
         # LaunchServices resolves Chrome even when installed outside /Applications.
         command = [exe, "-a", "Google Chrome", target]

@@ -1,0 +1,159 @@
+{
+  "mode": "ollama",
+  "metadata": {
+    "model_info": {
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "quantization": "Q4_K_M",
+      "warm_at_start": true
+    },
+    "fixture_version": "studio-1.1",
+    "evaluator_version": "objective-1.2",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "git": "2d5c39cdf9b45cf28b64004376a7712c20eaf637",
+    "checkout_sha256": "2dcf00c577e68ccf42dfcdfcd0b62f56770cf261a3534bff5363a025fd074d71",
+    "graph_sha256": "2d7163048592a57c790f2c14de788494d6bf141642515839fdc85a9fb2583505",
+    "dataset_sha256": "89cf37ed1ed5efaf32c3f4b29a953de11020d4744314d4b8b68855c5fb9f0f7f",
+    "versions": {
+      "langsmith": "0.16.5",
+      "langgraph": "1.2.25",
+      "langchain-core": "1.8.5",
+      "langchain-ollama": "1.2.0"
+    },
+    "model": "qwen3.5:9b",
+    "temperature": 0.3,
+    "adaptive_thinking": true,
+    "repetitions": 1,
+    "concurrency": 1
+  },
+  "rows": [
+    {
+      "id": "clipboard-en",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "clipboard-en",
+        "episode_id": "23b2ac6b-17dc-4de2-8b05-5535d403db90",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "read_clipboard",
+                "args": {},
+                "id": "6f96a760ed8049c0a2be5b579a0fca4d",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "read_clipboard",
+                "args": {},
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "capture_screen_context",
+              "ask_clarification",
+              "read_clipboard",
+              "write_clipboard",
+              "selected_text",
+              "search_codebase",
+              "open_chrome",
+              "save_note"
+            ],
+            "proposed": [
+              {
+                "name": "read_clipboard",
+                "args": {}
+              }
+            ],
+            "answer": "Your clipboard contains: \"Orion ships 18 synthetic packages.\"",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.615,
+            "usage": [
+              {
+                "input_tokens": 1323,
+                "output_tokens": 15,
+                "total_tokens": 1338
+              },
+              {
+                "input_tokens": 1347,
+                "output_tokens": 15,
+                "total_tokens": 1362
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "capture_screen_context",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_codebase",
+              "selected_text",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.769
+          }
+        ],
+        "errors": [],
+        "model_calls": 2,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    }
+  ]
+}

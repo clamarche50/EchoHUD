@@ -5,6 +5,8 @@ from pathlib import Path
 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
+from echo_backend.foreground import action_id, check_effect
+
 
 @asynccontextmanager
 async def checkpoints(directory: Path) -> AsyncIterator[AsyncSqliteSaver]:
@@ -25,7 +27,26 @@ class Notes:
         if not markdown.strip():
             raise ValueError("The note is empty")
         with closing(sqlite3.connect(self.path)) as db, db:
+            check_effect()
+            db.execute("BEGIN IMMEDIATE")
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS note_receipts(id TEXT PRIMARY KEY, note INTEGER)"
+            )
+            key = action_id.get()
+            if key:
+                previous = db.execute(
+                    "SELECT note,markdown FROM note_receipts JOIN notes "
+                    "ON notes.rowid=note WHERE id=?",
+                    (key,),
+                ).fetchone()
+                if previous:
+                    if previous[1] != markdown:
+                        raise ValueError("Note approval changed. Request a fresh preview.")
+                    return f"Saved note {previous[0]}"
+            check_effect()
             row = db.execute("INSERT INTO notes(markdown) VALUES (?)", (markdown,))
+            if key:
+                db.execute("INSERT INTO note_receipts VALUES (?,?)", (key, row.lastrowid))
             return f"Saved note {row.lastrowid}"
 
     def search_notes(self, phrase: str) -> str:

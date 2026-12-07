@@ -11,18 +11,24 @@ import webbrowser
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from contextvars import ContextVar
-from datetime import datetime
 from pathlib import Path
 from time import monotonic
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import uuid4
 
+import psutil
+from filelock import FileLock
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from echo_backend.agent.models import endpoint
+from echo_backend.agent.results import visible_text
 from echo_backend.config import Config, Project
+from echo_backend.foreground import action_id, check_effect
 from echo_backend.tools.cards import Cards, copy_text
 from echo_backend.tools.desktop import Desktop
 from echo_backend.tools.file_tasks import open_item
+from echo_backend.tools.jobs import Jobs, process_started
 from echo_backend.tools.policy import GIT_EXCLUSIONS, SENSITIVE, check_command
 
 command_progress: ContextVar[Callable[[str], None] | None] = ContextVar(
@@ -44,6 +50,15 @@ async def capture(
 ) -> tuple[int, str]:
     # Keep the start (first failure) and tail (test summary), while draining the pipe.
     exe = shutil.which(argv[0]) or argv[0]
+    check_effect()
+    job = None
+    if sys.platform == "win32":
+        import win32job
+
+        job = win32job.CreateJobObject(None, "EchoHUD-" + uuid4().hex)
+        limits = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
+        limits["BasicLimitInformation"]["LimitFlags"] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, limits)
     proc = await asyncio.create_subprocess_exec(
         exe,
         *argv[1:],
@@ -51,9 +66,34 @@ async def capture(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
         start_new_session=os.name != "nt",
+        creationflags=0x4 if job is not None else 0,  # CREATE_SUSPENDED until contained
     )
+    if job is not None:
+        import win32api
+        import win32con
+
+        try:
+            handle = win32api.OpenProcess(
+                win32con.PROCESS_SET_QUOTA | win32con.PROCESS_TERMINATE, False, proc.pid
+            )
+            try:
+                win32job.AssignProcessToJobObject(job, handle)
+            finally:
+                handle.Close()
+            process_started(proc.pid)
+            check_effect()
+            psutil.Process(proc.pid).resume()
+        except BaseException:
+            proc.kill()
+            job.Close()
+            await proc.wait()
+            raise
+    elif sys.platform != "win32":
+        with suppress(psutil.NoSuchProcess):
+            process_started(proc.pid)
     assert proc.stdout is not None
     head, tail = bytearray(), bytearray()
+    total = 0
     pending = b""
     latest = ""
     updated = 0.0
@@ -69,6 +109,7 @@ async def capture(
                         progress(scrub_output(latest)[:160])
                         latest = ""
                         updated = monotonic()
+                total += len(chunk)
                 take = min(max(0, 8000 - len(head)), len(chunk))
                 head.extend(chunk[:take])
                 tail.extend(chunk[take:])
@@ -78,23 +119,16 @@ async def capture(
             if progress and final_line:
                 progress(scrub_output(final_line)[:160])
     finally:
+        if job is not None:
+            job.Close()
+        elif sys.platform != "win32" and proc.returncode is None:
+            with suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
         if proc.returncode is None:
-            if sys.platform == "win32":
-                killer = await asyncio.create_subprocess_exec(
-                    "taskkill",
-                    "/PID",
-                    str(proc.pid),
-                    "/T",
-                    "/F",
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                await killer.wait()
-            else:
-                with suppress(ProcessLookupError):
-                    os.killpg(proc.pid, signal.SIGKILL)
             await proc.wait()
-    return code, (head + tail).decode(errors="replace").strip()
+    omitted = total - len(head) - len(tail)
+    gap = f"\n[… {omitted} bytes omitted …]\n".encode() if omitted else b""
+    return code, (head + gap + tail).decode(errors="replace").strip()
 
 
 def search_source(root: Path, query: str, mode: Literal["regex", "symbol", "structure"]) -> str:
@@ -161,36 +195,31 @@ def search_source(root: Path, query: str, mode: Literal["regex", "symbol", "stru
 
 
 def launch(argv: list[str], cwd: Path) -> None:
+    check_effect()
     subprocess.Popen([shutil.which(argv[0]) or argv[0], *argv[1:]], cwd=cwd)
 
 
-async def clean_head(root: Path) -> str:
-    try:
-        code, changes = await capture(["git", "status", "--porcelain"], root, 15)
-        if code or changes:
-            return ""
-        code, head = await capture(["git", "rev-parse", "--verify", "HEAD"], root, 15)
-        return head if code == 0 else ""
-    except (OSError, TimeoutError):
-        return ""
+def project_profiles(config: Config) -> dict[str, Project]:
+    profiles = {k.casefold(): v for k, v in config.projects.items()}
+    root = Path(__file__).resolve().parents[4]
+    if (root / "backend" / "pyproject.toml").exists():
+        profiles.setdefault(
+            "echohud",
+            Project(
+                directory=root,
+                check=[sys.executable, "-m", "pytest", "backend/tests", "-q"],
+                documents=["README.md"],
+            ),
+        )
+    return profiles
 
 
 class Projects:
     def __init__(self, config: Config, cards: Cards, desktop: Desktop) -> None:
         self.config, self.cards, self.desktop = config, cards, desktop
-        self.profiles = {k.casefold(): v for k, v in config.projects.items()}
-        root = Path(__file__).resolve().parents[4]
-        if (root / "backend" / "pyproject.toml").exists():
-            self.profiles.setdefault(
-                "echohud",
-                Project(
-                    directory=root,
-                    check=[sys.executable, "-m", "pytest", "backend/tests", "-q"],
-                    documents=["README.md"],
-                ),
-            )
-        self.last_checks: dict[tuple[Path, str], str] = {}
-        self.running: set[Path] = set()
+        self.profiles = project_profiles(config)
+        base = desktop.data.parent.parent if desktop.data.parent.name == "tasks" else desktop.data
+        self.jobs = Jobs(desktop.data, base / "job-locks")
 
     def profile(self, project: str) -> Project:
         if project.casefold() not in self.profiles:
@@ -213,19 +242,44 @@ class Projects:
 
     async def run_dev_command(self, command: str = "check", project: str = "EchoHUD") -> str:
         """Stream a named test, lint, build or script command from a registered project."""
+        return await self._command(project, command, background=False)
+
+    async def _command(self, project: str, command: str, *, background: bool) -> str:
         argv = self.command(project, command)
         root = self.profile(project).directory.expanduser().resolve(strict=True)
-        if root in self.running:
-            raise ValueError("A command is already running for this project.")
-        self.running.add(root)
-        try:
-            code, out = await capture(argv, root, 300, command_progress.get())
-        finally:
-            self.running.discard(root)
-        self.cards.show(f"{project}: {command}", scrub_output(out), {})
+
+        async def run() -> tuple[int, str]:
+            code, output = await capture(argv, root, 300, command_progress.get())
+            return code, scrub_output(output)
+
+        key, task = self.jobs.start(root, argv, run)
+        if background:
+            return f"Job {key}. Use project job status to inspect or cancel."
+        receipt = await task if task else self.jobs.receipt(key)
+        self.cards.show(f"{project}: {command}", receipt, {})
+        return receipt[:1600]
+
+    def job_preview(self, args: Mapping[str, object]) -> str:
+        if args.get("action") == "start":
+            return self.command_preview(args)
         return (
-            f"{command} {'passed' if code == 0 else 'failed'} (exit {code}). Output is in the HUD."
+            f"{args.get('action', 'status')} for this task's jobs: {args.get('job_id', 'recent')}"
         )
+
+    async def project_job(
+        self,
+        action: Literal["start", "status", "cancel"] = "status",
+        project: str = "EchoHUD",
+        command: str = "check",
+        job_id: str = "",
+    ) -> str:
+        """Start a registered background command, inspect receipts or cancel one job."""
+        if action == "start":
+            return await self._command(project, command, background=True)
+        if action == "cancel":
+            return await self.jobs.cancel(job_id)
+        keys = [job_id] if job_id else self.jobs.recent()
+        return "\n".join(self.jobs.receipt(k)[:1800] for k in keys) or "No jobs for this task."
 
     async def search_codebase(
         self,
@@ -275,6 +329,7 @@ class Projects:
             return "Working tree patch:\n" + out[:7500]
         from echo_backend.agent.graph import ollama
 
+        endpoint(self.config.agent, private_content=True)
         answer = await ollama(self.config.agent).ainvoke(
             [
                 SystemMessage(
@@ -284,7 +339,7 @@ class Projects:
                 HumanMessage(content=out[:7500]),
             ]
         )
-        subject = answer.text.strip().splitlines()
+        subject = visible_text(answer.text).splitlines()
         if not subject:
             return "The staged patch is in the HUD. No commit subject was generated."
         return f"Suggested commit message: {subject[0][:200]}. The staged patch is in the HUD."
@@ -300,7 +355,8 @@ class Projects:
         names = raw.rstrip("\0").split("\0")[1::2]
         if any(SENSITIVE.search(name) for name in names):
             raise ValueError("Blocked: the staged changes include a credential file.")
-        version = hashlib.sha256(raw.encode()).hexdigest()[:16]
+        _, head = await capture(["git", "rev-parse", "--verify", "HEAD"], root, 10)
+        version = hashlib.sha256((head + "\0" + raw).encode()).hexdigest()[:24]
         return (
             f"Commit staged changes in {root} ({version}):\n"
             + "\n".join(names)
@@ -315,10 +371,50 @@ class Projects:
         code, top = await capture(["git", "rev-parse", "--show-toplevel"], root, 10)
         if code or Path(top).resolve() != root:
             raise ValueError("Register the repository root before committing.")
-        code, out = await capture(["git", "commit", "-m", message], root, 60)
-        if code:
-            raise ValueError("Commit failed: " + scrub_output(out)[:300])
-        return scrub_output(out)[:400]
+        key = action_id.get() or uuid4().hex
+        self.jobs.locks.mkdir(exist_ok=True, parents=True)
+        lock_path = self.jobs.locks / (hashlib.sha256(os.fsencode(str(root))).hexdigest() + ".lock")
+        with FileLock(lock_path, timeout=0), self.jobs.connection() as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS commits(id TEXT PRIMARY KEY, root TEXT, "
+                "message TEXT,parent TEXT,tree TEXT,receipt TEXT)"
+            )
+            old = db.execute("SELECT * FROM commits WHERE id=?", (key,)).fetchone()
+            status, head = await capture(["git", "rev-parse", "--verify", "HEAD"], root, 10)
+            parent = "" if status else head
+            if old:
+                if (str(root), message) != (old["root"], old["message"]):
+                    raise ValueError("Commit approval changed.")
+                if old["receipt"]:
+                    return str(old["receipt"])
+                status, info = await capture(
+                    ["git", "show", "-s", "--format=%P%n%T%n%B", "HEAD"], root, 10
+                )
+                if not status and info.splitlines() == [
+                    p for p in [old["parent"], old["tree"], *message.splitlines()] if p
+                ]:
+                    receipt = f"Verified commit {parent} after interruption."
+                    db.execute("UPDATE commits SET receipt=? WHERE id=?", (receipt, key))
+                    return receipt
+                raise ValueError("Previous commit outcome unknown. Inspect Git before retrying.")
+            await self.commit_preview({"project": project, "message": message})
+            code, tree = await capture(["git", "write-tree"], root, 10)
+            if code:
+                raise ValueError("Could not verify the staged tree.")
+            db.execute(
+                "INSERT INTO commits VALUES (?,?,?,?,?,'')", (key, str(root), message, parent, tree)
+            )
+            db.commit()
+            check_effect()
+            code, out = await capture(["git", "commit", "-m", message], root, 60)
+            if code:
+                raise ValueError("Commit unconfirmed: " + scrub_output(out)[:300])
+            _, info = await capture(["git", "show", "-s", "--format=%P%n%T%n%B", "HEAD"], root, 10)
+            if info.splitlines() != [p for p in [parent, tree, *message.splitlines()] if p]:
+                raise ValueError("Commit postcondition changed. Inspect Git before retrying.")
+            receipt = scrub_output(out)[:400]
+            db.execute("UPDATE commits SET receipt=? WHERE id=?", (receipt, key))
+            return receipt
 
     def preview(self, args: Mapping[str, object]) -> str | None:
         name = str(args.get("project", "EchoHUD"))
@@ -364,40 +460,7 @@ class Projects:
         if action == "check":
             if not profile.check:
                 return "Configure this project's check command in config.yaml."
-            check_command(profile.check)
-            if root in self.running:
-                return "Checks are already running for this project."
-            self.running.add(root)
-            try:
-                head = await clean_head(root)
-                code, out = await capture(profile.check, root, 300, command_progress.get())
-                out = scrub_output(out)
-            finally:
-                self.running.discard(root)
-            stamp = datetime.now().astimezone().isoformat(timespec="minutes")
-            summary = f"{stamp}: {' '.join(profile.check)} exited {code}."
-            if head and await clean_head(root) == head:
-                self.last_checks[root, head] = summary
-            self.cards.show("Project check results", summary + "\n" + out, {})
-            if not code:
-                return "Project checks passed. The output is in the HUD."
-            failure = next(
-                (
-                    line
-                    for line in out.splitlines()
-                    if re.search(r"^(?:FAILED |FAIL |ERROR )", line)
-                ),
-                "",
-            )
-            assertion = next(
-                (
-                    line
-                    for line in out.splitlines()
-                    if re.search(r"^(?:E\s+|AssertionError|error[: ])", line, re.I)
-                ),
-                "",
-            )
-            return f"Checks failed (exit {code}). {failure} {assertion or out[-450:]}"
+            return await self._command(project, "check", background=False)
         base = profile.base_branch
         if not base:
             code, base = await capture(
@@ -421,6 +484,7 @@ class Projects:
         )
         from echo_backend.agent.graph import ollama
 
+        endpoint(self.config.agent, private_content=True)
         answer = await ollama(self.config.agent).ainvoke(
             [
                 SystemMessage(
@@ -430,8 +494,9 @@ class Projects:
                 HumanMessage(content=commits[:1000] + "\n" + diff[:4200]),
             ]
         )
-        verified = self.last_checks.get((root, head), "No verified check for this commit.")
-        draft = f"## Summary\n{answer.content}\n\n## Verification\n{verified}\n\nBase: {base}"
+        verified = await self.jobs.verified(root, profile.check)
+        summary = visible_text(answer.text)
+        draft = f"## Summary\n{summary}\n\n## Verification\n{verified}\n\nBase: {base}"
         self.cards.show("Pull request draft", draft, {"Copy draft": copy_text}, editable=True)
         return "The pull request draft is ready to edit and copy in the HUD."
 
@@ -451,12 +516,14 @@ class Projects:
                 else ["x-terminal-emulator"]
             )
             if os.name == "nt":
+                check_effect()
                 subprocess.Popen(terminal, cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE)
             else:
                 launch(terminal, root)
             opened.append("terminal")
             for doc in profile.documents:
                 if urlsplit(doc).scheme == "https":
+                    check_effect()
                     if not webbrowser.open(doc):
                         raise ValueError("No browser available.")
                 else:

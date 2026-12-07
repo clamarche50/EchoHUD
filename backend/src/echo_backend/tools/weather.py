@@ -182,6 +182,8 @@ class Place:
     latitude: float
     longitude: float
     timezone: str | None = None
+    country_code: str = ""
+    region: str = ""
 
 
 def folded(name: str) -> str:
@@ -209,6 +211,8 @@ async def locate(client: httpx.AsyncClient, location: str) -> Place:
             geo["latitude"],
             geo["longitude"],
             geo.get("timezone", {}).get("id"),
+            geo["country_code"],
+            geo.get("region") or "",
         )
     parts = [part.strip() for part in location.split(",") if part.strip()]
     if len(parts) == 2:
@@ -253,7 +257,14 @@ async def locate(client: httpx.AsyncClient, location: str) -> Place:
     if country_name := place.get("country") or place.get("country_code"):
         labels.append(country_name)
     label = ", ".join(labels)
-    return Place(label, place["latitude"], place["longitude"], place.get("timezone"))
+    return Place(
+        label,
+        place["latitude"],
+        place["longitude"],
+        place.get("timezone"),
+        place.get("country_code") or "",
+        region or "",
+    )
 
 
 def boundary(value: str, now: datetime, *, end: bool) -> datetime:

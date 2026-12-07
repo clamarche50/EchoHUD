@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from langchain_core.messages import AIMessage
 
 from echo_backend.config import Config, Project
 from echo_backend.tools import desktop, file_tasks
@@ -235,20 +236,21 @@ async def test_reminder_restart_snooze_done(tmp_path: Path, bench: Workbench) ->
     assert not cards.events and "Timesheet" in await reboot.list_reminders()
     expire()
     reboot.deliver_due()
-    await cards.choose(key, "Done", "")
+    assert not await cards.choose(key, "Done", "")
+    assert "Timesheet" in await reboot.list_reminders()
+    await cards.choose(next(iter(cards.events)), "Done", "")
     assert await reboot.list_reminders() == "No pending reminders."
 
 
 async def test_selection_preview_and_source_guard(
     bench: Workbench, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    bench.desktop.source = SimpleNamespace(isActive=True, getAppName=lambda: "editor")
-    monkeypatch.setattr(desktop, "selection", lambda w: "original passage")
-    result = SimpleNamespace(content="Edited passage.")
+    editor = Mock()
+    bench.desktop.editor = editor
+    monkeypatch.setattr(desktop, "selection", lambda *args: "original passage")
+    result = AIMessage(content="Edited passage.")
     model = SimpleNamespace(ainvoke=AsyncMock(return_value=result))
     monkeypatch.setattr("echo_backend.agent.graph.ollama", lambda cfg: model)
-    paste = Mock()
-    monkeypatch.setattr(desktop, "shortcut", paste)
     monkeypatch.setattr(desktop.pyperclip, "copy", Mock())
     assert await bench.desktop.selected_text("read") == "original passage"
     await bench.desktop.selected_text("rewrite", "make it short")
@@ -256,17 +258,17 @@ async def test_selection_preview_and_source_guard(
     card = bench.cards.events[key]
     assert card.editable and card.body == "Edited passage."
     assert card.choices == ["Replace", "Copy", "Cancel"]
-    paste.assert_not_called()
-    monkeypatch.setattr(desktop, "selection", lambda w: "new selection")
+    editor.replace.assert_not_called()
+    monkeypatch.setattr(desktop, "selection", lambda *args: "new selection")
     assert "changed" in await bench.cards.choose(key, "Replace", "Edited by user")
     saved = next(iter(bench.cards.events.values()))
     assert saved.body == "Edited by user" and "Copy" in saved.choices
     await bench.cards.choose(saved.card_id, "Cancel", "")
-    paste.assert_not_called()
+    editor.replace.assert_not_called()
     await bench.desktop.selected_text("translate", "French")
     await bench.cards.choose(next(iter(bench.cards.events)), "Replace", "Bonjour")
-    desktop.pyperclip.copy.assert_called_once_with("Bonjour")
-    paste.assert_called_once_with("v")
+    desktop.pyperclip.copy.assert_not_called()
+    editor.replace.assert_called_once_with("Bonjour")
     await bench.desktop.selected_text("explain_error")
     assert "diagnostic check" in model.ainvoke.call_args.args[0][0].content
     assert "Replace" not in list(bench.cards.events.values())[-1].choices
@@ -327,7 +329,7 @@ async def test_projects_check_and_branch_draft(
     receipt = await bench.projects.project_task("check", "demo")
     assert "tests/test_review.py" in receipt and "1 == 2" in receipt
     model = SimpleNamespace(
-        ainvoke=AsyncMock(return_value=SimpleNamespace(content="Adds feature."))
+        ainvoke=AsyncMock(return_value=AIMessage(content="Adds feature."))
     )
     monkeypatch.setattr("echo_backend.agent.graph.ollama", lambda cfg: model)
     await bench.projects.project_task("draft_pr", "demo")

@@ -239,21 +239,36 @@ p {
   color: #e1efec;
   overflow: auto;
 }
-#cards article {
+#task-work summary, #groceries summary { cursor: pointer; }
+#work-form, #grocery-form { display: grid; gap: 8px; margin: 8px 0; }
+#work-text, #grocery-items {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px 9px;
+  color: inherit;
+  background: #0c1519;
+  border: 1px solid #415258;
+  border-radius: 6px;
+  resize: vertical;
+}
+#work-form button, #grocery-form button { justify-self: start; }
+#work-status:empty, #grocery-status:empty { display: none; }
+#cards article, #local-drafts article {
   margin-block-start: 4px;
   padding: 14px 16px;
   background: #152126;
   border: 1px solid #36464c;
   border-radius: 12px;
 }
-#cards p, #cards textarea {
+#cards p, #cards textarea, #local-drafts textarea {
   white-space: pre-wrap;
   line-height: 1.5;
   font-size: 14px;
   max-block-size: 17rem;
   overflow: auto;
 }
-#cards textarea {
+#cards textarea, #local-drafts textarea {
   width: 100%;
   min-height: 10rem;
   field-sizing: content;
@@ -324,6 +339,10 @@ output {
 #calendars button { margin: 3px 4px 3px 0; }
 #calendar-status { white-space: pre-line; overflow-wrap: anywhere; }
 #calendar-status:empty { display: none; }
+#workspace { margin: 10px 0; }
+#workspace input { margin-bottom: 5px; }
+#workspace-status:empty { display: none; }
+#source { font-size: 0.85em; overflow-wrap: anywhere; }
 #meeting-guests { margin: 8px 0; }
 #guest-form, .guest-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 #guest-form input, .guest-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

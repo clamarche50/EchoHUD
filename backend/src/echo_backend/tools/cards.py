@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
+from echo_backend.foreground import Generation, check_effect, foreground
 from echo_backend.protocol import CardEvent
 
 Choice = Callable[[str], Awaitable[str]]
@@ -14,6 +15,15 @@ class Cards:
         self.publish = publish
         self.events: dict[str, CardEvent] = {}
         self.actions: dict[str, dict[str, Choice]] = {}
+        self.owners: dict[str, Generation] = {}
+
+    def restore(self, cards: list[CardEvent]) -> None:
+        self.events.clear()
+        self.actions.clear()
+        self.owners.clear()
+        for card in cards:
+            self.events[card.card_id] = card
+            self.actions[card.card_id] = {}
 
     def show(
         self,
@@ -24,28 +34,57 @@ class Cards:
         editable: bool = False,
         key: str | None = None,
         dismiss: bool = True,
-    ) -> None:
+        list_id: str | None = None,
+        position: int | None = None,
+        transient: bool = False,
+        bookmark_editor: str | None = None,
+        bookmark_id: str | None = None,
+    ) -> str:
+        check_effect()
         key = key or uuid4().hex
         if key in self.events:
-            return
+            return key
         if len(self.events) >= 60:
             raise ValueError("Close some HUD results first.")
         choices = list(actions)
         if dismiss:
             choices.append("Cancel" if actions else "Close")
-        event = CardEvent(card_id=key, title=title, body=body, choices=choices, editable=editable)
+        event = CardEvent(
+            card_id=key,
+            title=title,
+            body=body,
+            choices=choices,
+            editable=editable,
+            list_id=list_id,
+            position=position,
+            transient=transient,
+            bookmark_editor=bookmark_editor,
+            bookmark_id=bookmark_id,
+        )
         self.events[key], self.actions[key] = event, actions
+        if actions and (owner := foreground.get()):
+            self.owners[key] = owner
         self.publish(event)
+        return key
+
+    def dismiss(self, key: str) -> None:
+        self.actions.pop(key, None)
+        self.owners.pop(key, None)
+        if self.events.pop(key, None):
+            self.publish(CardEvent(card_id=key, removed=True))
 
     async def choose(self, key: str, choice: str, text: str) -> str:
         event = self.events.get(key)
         if not event or choice not in event.choices:
             return ""
-        callback = self.actions.pop(key).get(choice)
-        del self.events[key]
-        self.publish(CardEvent(card_id=key, removed=True))
+        callback = self.actions[key].get(choice)
+        author = self.owners.get(key)
+        self.dismiss(key)
         if callback:
             try:
+                if author and (author.superseded.is_set() or author.held.is_set()):
+                    raise ValueError("This proposal was interrupted. Request a fresh preview.")
+                check_effect()
                 return await callback(text if event.editable else event.body)
             except Exception as exc:
                 if event.editable:
@@ -63,7 +102,7 @@ def click(function: Callable[[], str]) -> Choice:
 
 
 async def copy_text(text: str) -> str:
-    import pyperclip
+    from echo_backend.tools.system_tools import write_clipboard
 
-    await asyncio.to_thread(pyperclip.copy, text)
+    await asyncio.to_thread(write_clipboard, text)
     return "Copied to clipboard."

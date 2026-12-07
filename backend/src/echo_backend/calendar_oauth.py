@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import httpx
 
 from echo_backend.config import CONFIG_DIR
+from echo_backend.foreground import check_effect
 
 GOOGLE_EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 GRAPH = "https://graph.microsoft.com/v1.0/me"
@@ -342,6 +343,7 @@ async def calendar_api(client: httpx.AsyncClient, provider: str, payload: dict[s
                 body["attendees"] = [
                     {"emailAddress": {"address": email}, "type": "required"} for email in guests
                 ]
+        check_effect()
         response = await client.post(url, params=params, json=body)
         if meeting and response.status_code in (400, 401, 403, 404, 422, 429):
             raise MeetingRejected(

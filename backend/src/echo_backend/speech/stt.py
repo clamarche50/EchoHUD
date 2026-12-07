@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import suppress
+from contextvars import ContextVar
 from pathlib import Path
 from threading import Lock
 
@@ -11,10 +12,13 @@ from huggingface_hub.errors import LocalEntryNotFoundError
 from echo_backend.audio.capture import PCM
 from echo_backend.config import CACHE_DIR, CONFIG_DIR, Speech
 
+task_vocabulary: ContextVar[tuple[str, ...]] = ContextVar("task_vocabulary", default=())
+
 
 class Transcriber:
     def __init__(self, settings: Speech) -> None:
         self.settings = settings
+        self.last_language = ""
         self.model: WhisperModel | None = None
         self.lock = Lock()
 
@@ -39,6 +43,9 @@ class Transcriber:
                 (CONFIG_DIR / "speech-vocabulary.txt").open(encoding="utf-8-sig") as f,
             ):
                 hotwords = ", ".join(w.strip() for w in f.read(1024).splitlines() if w.strip())
+            hints = task_vocabulary.get()
+            if hints:
+                hotwords = ", ".join([*hints, hotwords]).strip(", ")[:1024]
             # CTranslate2 supports CPU and CUDA. Apple Silicon uses its CPU backend.
             devices = ["cuda", "cpu"] if torch.cuda.is_available() else ["cpu"]
             for device in devices:
@@ -51,14 +58,16 @@ class Transcriber:
                             compute_type="float16" if compute == "auto" else compute,
                             download_root=str(CACHE_DIR / "whisper"),
                         )
-                    segments, _ = self.model.transcribe(
+                    segments, info = self.model.transcribe(
                         audio,
                         language=self.settings.stt_language,
                         task="transcribe",
                         beam_size=1 if self.settings.stt_model == "distil-small.en" else 5,
                         hotwords=hotwords or None,
                     )
-                    return " ".join(s.text.strip() for s in segments).strip()
+                    text = " ".join(s.text.strip() for s in segments).strip()
+                    self.last_language = getattr(info, "language", "") or ""
+                    return text
                 except (RuntimeError, ValueError):
                     self.model = None
                     if device == "cpu":

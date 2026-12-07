@@ -178,6 +178,7 @@ async def test_recognizer_switch_applies_live_and_survives_restart(tmp_path, mon
     from echo_backend.protocol import ControlCommand
 
     monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    monkeypatch.setattr("echo_backend.main.DATA_DIR", tmp_path)
     runtime = Runtime(Config())
     for mode, model, language in (
         ("english", "distil-small.en", "en"),

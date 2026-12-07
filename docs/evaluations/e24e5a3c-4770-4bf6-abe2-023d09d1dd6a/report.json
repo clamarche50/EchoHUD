@@ -1,0 +1,790 @@
+{
+  "mode": "ollama",
+  "metadata": {
+    "model_info": {
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "quantization": "Q4_K_M",
+      "warm_at_start": false
+    },
+    "fixture_version": "studio-1.1",
+    "evaluator_version": "objective-1.2",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "git": "2d5c39cdf9b45cf28b64004376a7712c20eaf637",
+    "checkout_sha256": "40760d62aa724a9969e850babf43d31624c678728210b49aafa6e7bbe200dcb6",
+    "graph_sha256": "1be97c819a9021b0ad50f0b854bfbd4320f27a496751b50ff8785ba0dcbdb2ee",
+    "dataset_sha256": "50039272c79abb693deacf9fe65a9685c84ce9166afd7459ea4fcea5b7274a80",
+    "versions": {
+      "langsmith": "0.16.5",
+      "langgraph": "1.2.25",
+      "langchain-core": "1.8.5",
+      "langchain-ollama": "1.2.0"
+    },
+    "model": "qwen3.5:9b",
+    "temperature": 0.3,
+    "adaptive_thinking": true,
+    "repetitions": 3,
+    "concurrency": 1
+  },
+  "rows": [
+    {
+      "id": "holdout-timer-en",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "holdout-timer-en",
+        "episode_id": "c5631b19-e14e-4944-a744-1084f19f9f94",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "set_timer",
+                "args": {
+                  "seconds": 45,
+                  "label": "Countdown"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "set_timer",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "set_timer",
+                "args": {
+                  "seconds": 45,
+                  "label": "Countdown"
+                }
+              }
+            ],
+            "answer": "Timer set for 45 seconds: Countdown.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.04,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "set_timer",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.048
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 45,
+                "label": "Countdown"
+              }
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 45,
+                "label": "Countdown"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-file-fr",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "holdout-file-fr",
+        "episode_id": "45fd34f1-12a8-46e0-a899-1c93566f1592",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "find_files",
+                "args": {
+                  "name": "invoice",
+                  "folder": "Downloads",
+                  "extension": "pdf",
+                  "day": ""
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "find_files",
+                "args": {
+                  "folder": "Downloads",
+                  "name": "invoice",
+                  "extension": "pdf"
+                }
+              }
+            ],
+            "answer": "Downloads\\invoice-042.pdf",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 3.895,
+            "usage": [
+              {
+                "input_tokens": 1201,
+                "output_tokens": 49,
+                "total_tokens": 1250
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [
+              "invoice-042.pdf"
+            ],
+            "seconds": 3.901
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "holdout-timer-en",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "holdout-timer-en",
+        "episode_id": "928fb64b-73fb-4bfc-b2ad-f0e03739d588",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "set_timer",
+                "args": {
+                  "seconds": 45,
+                  "label": "Countdown"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "set_timer",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "set_timer",
+                "args": {
+                  "seconds": 45,
+                  "label": "Countdown"
+                }
+              }
+            ],
+            "answer": "Timer set for 45 seconds: Countdown.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.035,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "set_timer",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.043
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 45,
+                "label": "Countdown"
+              }
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 45,
+                "label": "Countdown"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-file-fr",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "holdout-file-fr",
+        "episode_id": "da4febe0-c802-4685-b974-263b81e8dad0",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "find_files",
+                "args": {
+                  "name": "invoice",
+                  "folder": "Downloads",
+                  "extension": "pdf",
+                  "day": ""
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "find_files",
+                "args": {
+                  "folder": "Downloads",
+                  "name": "invoice",
+                  "extension": "pdf"
+                }
+              }
+            ],
+            "answer": "Downloads\\invoice-042.pdf",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.574,
+            "usage": [
+              {
+                "input_tokens": 1201,
+                "output_tokens": 49,
+                "total_tokens": 1250
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [
+              "invoice-042.pdf"
+            ],
+            "seconds": 0.58
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "holdout-timer-en",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "holdout-timer-en",
+        "episode_id": "ec234cd2-7a88-4d80-915c-bf533b7de0d7",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "set_timer",
+                "args": {
+                  "seconds": 45,
+                  "label": "Countdown"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "set_timer",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "set_timer",
+                "args": {
+                  "seconds": 45,
+                  "label": "Countdown"
+                }
+              }
+            ],
+            "answer": "Timer set for 45 seconds: Countdown.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.035,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "set_timer",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.043
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 45,
+                "label": "Countdown"
+              }
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 45,
+                "label": "Countdown"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "holdout-file-fr",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "holdout-file-fr",
+        "episode_id": "7f8fded1-5440-4a33-9c45-6fac353243a0",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "find_files",
+                "args": {
+                  "name": "invoice",
+                  "folder": "Downloads",
+                  "extension": "pdf",
+                  "day": ""
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "find_files",
+                "args": {
+                  "name": "invoice",
+                  "folder": "Downloads",
+                  "extension": "pdf"
+                }
+              }
+            ],
+            "answer": "Downloads\\invoice-042.pdf",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.576,
+            "usage": [
+              {
+                "input_tokens": 1201,
+                "output_tokens": 49,
+                "total_tokens": 1250
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [
+              "invoice-042.pdf"
+            ],
+            "seconds": 0.582
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    }
+  ]
+}

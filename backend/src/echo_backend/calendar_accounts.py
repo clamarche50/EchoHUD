@@ -21,6 +21,7 @@ from filelock import FileLock
 
 from echo_backend import calendar_oauth
 from echo_backend.config import CONFIG_DIR
+from echo_backend.foreground import check_effect
 
 PROVIDERS = ("google", "outlook")
 SERVICE = "EchoHUD calendar connections"
@@ -214,6 +215,7 @@ async def request(account: Account, payload: dict[str, str]) -> str:
             timeout=30, headers={"Authorization": "Bearer " + token}
         ) as client:
             return await calendar_oauth.calendar_api(client, account.provider, payload)
+    check_effect()
     if account.provider == "google":
         return await google(settings, payload)
     return (await asyncio.to_thread(outlook, settings, payload))["result"]

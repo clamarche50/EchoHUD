@@ -59,3 +59,83 @@
   3. Add `.github/workflows/ci.yml` running `ruff`, `mypy`, `pytest`, and frontend `npm run build` across `ubuntu-latest`, `windows-latest`, and `macos-latest`.
 - [x] **Acceptance Criteria:**
   - Full test suite and linters pass cleanly; repository is ready for public GitHub release.
+
+## Milestone 6 — Evaluation foundation and reliable conversation
+
+- [x] Establish offline deterministic, isolated local Ollama, and opt-in synthetic LangSmith modes before agent optimization.
+- [x] Freeze 24 bilingual and diagnostic episodes, verify approval and effect assertions, and compare a baseline with a candidate on the same dataset version.
+- [x] Inspect real child traces and add deterministic regressions for confirmed routing and premature-return defects. See [the evaluation report](docs/evaluations/d860682f-0c42-49e0-9a3b-2f385950cbbe/comparison.md).
+- [ ] Validate broader conversation reliability with held-out episodes, repetitions and native desktop checks. The held-out repetitions and automated Windows checks are recorded in the implementation log. The live room voice walkthrough is pending.
+
+### Reliable conversation and compound execution
+- [x] Scripted-model integration completes “run checks, inspect diff, draft a summary” or explicitly reports the blocked obligation.
+- [x] Simple media/timer requests retain their fast path.
+- [x] Stop audio works during speech without asking permission; cancelling a task is separately visible.
+- [x] Old-generation tokens/spectra cannot reanimate a cancelled response.
+- [x] A legacy client remains connected while a new client uses negotiated audio controls.
+- [x] A physical Listen/PTT request wins a controlled race at an uncommitted mutation boundary, and late approval cannot execute a superseded proposal.
+- [x] “Explain the error you just returned” uses the recorded error; an explicit French screen request reaches the visual capability path.
+- [x] Tool-call streaming and context retries do not duplicate text or replay mutations.
+- [x] A synthetic baseline and candidate/repeat experiment are accessible through the existing LangSmith MCP connection, with actual results and limits recorded; normal runtime tracing remains off. Follow the accompanying evaluation prompt for fixture isolation and authentication.
+
+## Milestone 7 — Durable task context, references and protocol revisions
+- [x] Two tasks with identical filenames/people do not mix references.
+- [x] “The second one” resolves against the displayed list revision or asks a precise question.
+- [x] Focus changes during transcription cannot redirect a selected-text operation.
+- [x] Spies verify no selected-text read, clipboard read or copy keystroke occurs before its existing content approval; denial captures no content. Selection changes within the same window are covered as well as window switches.
+- [x] Reconnect restores current cards; backend restart restores drafts/read-only context and expires mutation controls pending fresh preview. Durable continuation of previously approved effects is a separate M9 guarantee.
+- [x] Old/new client-server compatibility is covered in both directions.
+- [x] Burst progress and spectrum events cannot grow client queues without bound.
+- [x] An original-client stale card click cannot execute a revised proposal. Unsent draft text survives disconnect, server snapshot refresh and tombstone conflicts.
+- [x] Coalesced transient events do not cause resync loops; mutations concurrent with snapshot construction arrive once after its durable high-water mark.
+
+## Milestone 8 — Work bookmarks and change-aware resumption
+- [x] A bookmark survives backend restart and resumes its correct thread.
+- [x] Changed/missing files and changed project branch/tree are visible before actions use stale context.
+- [x] A failed app launch does not become “workspace restored.”
+- [x] A native acceptance walkthrough uses ordinary selected files outside a registered development project.
+- [x] No silent checkout, unsaved-buffer replacement or inferred browser-session recovery occurs.
+- [x] User can edit/delete a bookmark and remove its explicitly stored content.
+
+## Milestone 9 — Action receipts, recovery and background jobs
+- [x] Duplicate delivery and graph replay produce no duplicate mutation in covered adapters.
+- [x] Crash injection before/after a side effect yields verified recovery or outcome-unknown, never a fabricated success.
+- [x] Changed files, selection or Git index/HEAD invalidate stale approval.
+- [x] “Undo the rename” targets its original resource and refuses to overwrite intervening edits.
+- [x] Cancelling job A does not cancel unrelated job B or current speech.
+- [ ] Subprocess descendants are cleaned up on supported platforms; unknown detached effects remain visible.
+- [x] Restart/PID-reuse fixtures prove the supervisor never kills or adopts a process using an old PID alone.
+- [x] A prior check is only described as current if its recorded inputs/environment still match.
+
+## Milestone 10 — Document evidence and alternative drafts
+- [x] Protected dates/amounts/links survive accepted fixture transformations; violations block adoption or require an explicit revised constraint.
+- [x] Comparison notes cite concrete sources; unsupported interpretation stays “needs review.”
+- [x] A scanned/unreadable PDF is not reported as missing a requirement simply because extraction returned no text.
+- [x] Draft A/B start from the same source revision and remain independently selectable.
+- [x] An output pack contains exactly the selected files with verified hashes/manifests; original files remain intact.
+- [x] A malicious document cannot trigger tool execution or grant permissions.
+
+## Milestone 11 — Reusable routines with rehearsals
+- [x] A routine has no arbitrary generated code execution path.
+- [x] A changed tool schema, scope or target invalidates stale approval/rehearsal assumptions.
+- [x] Failed prerequisites stop dependent steps; successful steps are not repeated on resume.
+- [x] The user sees concrete per-run targets and the existing tool confirmation policy remains effective.
+- [x] At least three useful local routines pass their fixture cases and a native demonstration.
+
+## Milestone 12 — Conditional follow-through, corrections and bilingual polish
+- [x] Watches do not keep running outside their scope/expiry and report downtime honestly.
+- [x] A condition may propose a write but cannot bypass its approval.
+- [x] A scoped alias never changes an unrelated project or broadens permissions.
+- [x] English/French confirmations, corrections, referents and spoken responses are tested separately.
+- [ ] Self-echo/room-noise tests do not silently cancel actions; push-to-talk remains a supported fallback.
+
+## Milestone 13 — Platform capabilities, integration and release gates
+- [ ] All claimed platform capabilities have native evidence; unsupported ones have tested fallback messaging.
+- [ ] Permission denial, headless mode and absent apps/models do not break unrelated core functionality.
+- [x] A provisioned Windows core completes synthetic STT, real local inference and TTS with off-machine Python socket connections blocked and tracing off. Other platforms still need native verification.
+- [ ] Package relocation smoke, frontend/Rust checks and backend tests pass in the documented CI matrix.
+- [x] Handoff export includes only selected scope and never silently sends context to a third party.
+
+Windows process containment, synthetic bilingual playback, local model inference, the built HUD and selected-file workflows have fixture evidence. Physical room audio and native macOS/Linux checks remain open. The operating-system matrix and remaining user release gates are tracked in [the release report](docs/evaluations/VNEXT_RELEASE.md).
+
+See [the VNext plan](EchoHUD_VNext_Implementation_Plan.md) for deliverables, test groups and release gates.

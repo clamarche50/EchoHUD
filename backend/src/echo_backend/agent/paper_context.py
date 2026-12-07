@@ -11,7 +11,10 @@ ORDINAL = re.compile(
     r"\b(first|second|third|fourth|fifth)(?:\s+(?:one|paper|result|article)\b"
     r"|(?=\s*(?:[.?!,]|$|on the list|from the list)))"
     r"|(?:#|\bnumber\s+|\bpaper\s+|\bresult\s+)(one|two|three|four|five|\d{1,2})\b"
-    r"|\b(\d{1,2})(?:st|nd|rd|th)\b",
+    r"|\b(\d{1,2})(?:st|nd|rd|th)\b"
+    r"|\b(premier|deuxième|second|troisième|quatrième|cinquième)"
+    r"(?:\s+(?:article|résultat)|(?=\s+de (?:la|cette) liste)|(?=[.!?,]|$))"
+    r"|\bnuméro\s+(un|deux|trois|quatre|cinq|\d{1,2})\b",
     re.I,
 )
 
@@ -63,11 +66,12 @@ def legacy_ids(result: str, answer: str) -> list[str]:
 def resolve_paper(prompt: str, history: Sequence[BaseMessage]) -> tuple[str, str] | None:
     """Return an exact lookup or clarification for a single research follow-up."""
     matches = list(ORDINAL.finditer(prompt))
-    if len(matches) != 1 or re.search(r"\b(?:don't|not|instead of)\b", prompt, re.I):
+    if len(matches) != 1 or re.search(r"\b(?:don't|not|instead of|pas|plutôt que)\b", prompt, re.I):
         return None
     if not re.search(
         r"detail|tell me|more about|pull up|look up|explain|summari[sz]e|\bopen\b|\bvisit\b|"
-        r"previous list|last list|paper|article|abstract|author|first one|second one|third one",
+        r"previous list|last list|paper|article|abstract|author|first one|second one|third one|"
+        r"détails|décris|explique|parle-moi|en savoir plus|résultat|cette liste",
         prompt,
         re.I,
     ):
@@ -100,8 +104,15 @@ def resolve_paper(prompt: str, history: Sequence[BaseMessage]) -> tuple[str, str
     word = next(v for v in matches[0].groups() if v).lower()
     words = ("first", "second", "third", "fourth", "fifth")
     numbers = ("one", "two", "three", "four", "five")
-    rank = int(word) if word.isdigit() else (words if word in words else numbers).index(word) + 1
+    french = {"premier": 1, "deuxième": 2, "troisième": 3, "quatrième": 4, "cinquième": 5}
+    rank = (french | {"un":1,"deux":2,"trois":3,"quatre":4,"cinq":5}).get(word)
+    if rank is None:
+        rank = (
+            int(word) if word.isdigit() else (words if word in words else numbers).index(word) + 1
+        )
     if 1 <= rank <= len(ids) and ids[rank - 1]:
-        browser = re.search(r"\b(?:open|visit|launch)\b|\bin (?:google )?chrome\b", prompt, re.I)
+        browser = re.search(
+            r"\b(?:open|visit|launch|ouvre|visite)\b|\bin (?:google )?chrome\b", prompt, re.I
+        )
         return ("open" if browser else "lookup"), ids[rank - 1]
     return "clarify", "Which paper did you mean? Please give me its title or arXiv ID."

@@ -1,0 +1,143 @@
+{
+  "mode": "experiment",
+  "metadata": {
+    "git": "2d5c39cdf9b45cf28b64004376a7712c20eaf637",
+    "checkout_sha256": "7ad1bd38805cd35be0f1fee7a87faddbc8111aad3430442dfdd73cd569b30714",
+    "graph_sha256": "3c1ffda3ebc46d57507757d44ef5b5e1debeabe810665b48ce9ebf09a0ae0d8a",
+    "dataset_sha256": "89cf37ed1ed5efaf32c3f4b29a953de11020d4744314d4b8b68855c5fb9f0f7f",
+    "versions": {
+      "langsmith": "0.16.5",
+      "langgraph": "1.2.25",
+      "langchain-core": "1.8.5",
+      "langchain-ollama": "1.2.0"
+    },
+    "model": "qwen3.5:9b",
+    "temperature": 0.3,
+    "adaptive_thinking": true,
+    "repetitions": 1,
+    "concurrency": 1
+  },
+  "rows": [
+    {
+      "id": "clipboard-en",
+      "trace": "01a23f57-3c00-7441-8189-92ecb623a1f7",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "clipboard-en",
+        "episode_id": "6d9111a2-9224-4501-939b-5293bc0b4b69",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "read_clipboard",
+                "args": {},
+                "id": "842bca98d03a4795ae670526abde6d39",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "read_clipboard",
+                "args": {}
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "capture_screen_context",
+              "ask_clarification",
+              "read_clipboard",
+              "write_clipboard",
+              "selected_text",
+              "search_codebase",
+              "open_chrome",
+              "save_note"
+            ],
+            "proposed": [
+              {
+                "name": "read_clipboard",
+                "args": {}
+              }
+            ],
+            "answer": "Your clipboard contains: \"Orion ships 18 synthetic packages.\"",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.642,
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "capture_screen_context",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_codebase",
+              "selected_text",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.799
+          }
+        ],
+        "errors": [],
+        "model_calls": 2,
+        "tool_calls": 1,
+        "catalog_hash": "a178d10286a0564d9c979c1ef44092e5d6ce58583fd695348f03a215dacd18bd",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    }
+  ],
+  "dataset_id": "a6cb0b10-6ff5-47f5-ad21-db574f2d01ab",
+  "dataset_version": "2026-12-04 04:36:03.952709+00:00",
+  "experiment_id": "2b225e9a-53c7-4030-b433-dfdcb4e02cb1",
+  "experiment": "EchoHUD-smoke-611ab406",
+  "workspace_id": "eab63011-5d92-4419-b269-35f306acbd72"
+}

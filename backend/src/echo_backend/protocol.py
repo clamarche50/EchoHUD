@@ -75,6 +75,21 @@ class TranscriptEvent(BaseModel):
     is_final: bool = True
 
 
+class AudioControlState(BaseModel):
+    """Only sent to sockets requesting audio_controls=1."""
+
+    type: Literal["audio_controls"] = "audio_controls"
+    task_id: str
+    turn_id: str | None = None
+    generation_id: str | None = None
+    can_listen: bool
+    audio_enabled: bool
+    effects_held: bool
+    source_label: str = ""
+    input_mode: Literal["standby", "listening", "approval", "busy", "muted", "unavailable"]
+    playback: Literal["quiet", "playing", "stopped"]
+
+
 class ConfirmationEvent(BaseModel):
     type: Literal["confirmation_request"] = "confirmation_request"
     risk: Literal["confirm"] = "confirm"
@@ -107,6 +122,14 @@ class CardEvent(BaseModel):
     choices: list[str] = Field(default_factory=list)
     editable: bool = False
     removed: bool = False
+    artifact_id: str | None = None
+    revision: int = Field(default=1, ge=1)
+    restored: bool = False
+    list_id: str | None = None
+    position: int | None = Field(default=None, ge=1)
+    transient: bool = False
+    bookmark_editor: str | None = None
+    bookmark_id: str | None = None
 
 
 class CalendarStatus(BaseModel):
@@ -116,12 +139,85 @@ class CalendarStatus(BaseModel):
     detail: str = ""
 
 
+class TaskInfo(BaseModel):
+    task_id: str
+    title: str
+
+
+class BookmarkDraft(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    next_step: str = Field(min_length=1, max_length=1000)
+    notes: str = Field(default="", max_length=2000)
+    resources: list[str] = Field(default_factory=list, max_length=12)
+
+
+class BookmarkInfo(BaseModel):
+    bookmark_id: str
+    task_id: str
+    revision: int
+    title: str
+    draft: BookmarkDraft | None = None
+
+
+class TaskWorkRequest(BaseModel):
+    action: Literal[
+        "select",
+        "compare",
+        "checklist",
+        "pack",
+        "drafts",
+        "routine",
+        "forget_routine",
+        "watch",
+        "unwatch",
+        "alias",
+        "meeting",
+        "vocabulary",
+        "decision",
+        "history",
+        "diagnostics",
+        "handoff",
+        "review",
+        "resume",
+    ]
+    paths: list[str] = Field(default_factory=list, max_length=8)
+    lines: list[str] = Field(default_factory=list, max_length=20)
+    value: str = Field(default="", max_length=2048)
+    number: int = Field(default=0, ge=0, le=168)
+    announce: bool = False
+
+
+class WorkspaceSnapshot(BaseModel):
+    type: Literal["workspace_snapshot"] = "workspace_snapshot"
+    version: Literal[1] = 1
+    epoch: str
+    seq: int
+    active: str
+    tasks: list[TaskInfo]
+    cards: list[CardEvent]
+    bookmarks: list[BookmarkInfo] = Field(default_factory=list)
+    grocery_search: bool = True
+    task_work: bool = True
+
+
+class WorkspaceAck(BaseModel):
+    type: Literal["workspace_ack"] = "workspace_ack"
+    command_id: str
+    accepted: bool
+    detail: str = ""
+
+
 class ControlCommand(BaseModel):
     type: Literal["control"] = "control"
     action: Literal[
         "toggle_mute",
         "trigger_listen",
+        "pin_source",
         "interrupt",
+        "stop_audio",
+        "cancel_task",
+        "take_floor",
+        "workspace",
         "confirm_action",
         "update_config",
         "card_choice",
@@ -142,4 +238,7 @@ ServerEvent = (
     | CardEvent
     | CalendarStatus
     | MeetingContacts
+    | AudioControlState
+    | WorkspaceSnapshot
+    | WorkspaceAck
 )

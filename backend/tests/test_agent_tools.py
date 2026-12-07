@@ -69,7 +69,7 @@ async def test_image_payload_reaches_model_without_checkpointing(tmp_path, monke
 
     uri = desktop.image_url(Image.new("RGB", (2560, 1440), "red"))
     assert Image.open(io.BytesIO(base64.b64decode(uri.split(",")[1]))).size == (1280, 720)
-    monkeypatch.setattr(desktop, "screen_image", lambda monitor: uri)
+    monkeypatch.setattr(desktop, "screen_image", lambda monitor, source: uri)
     model = ScriptedModel(responses=[AIMessage(content="A red screen.")])
 
     class VisionModel:
@@ -525,6 +525,8 @@ async def test_builtins_and_note_storage(tmp_path: Path) -> None:
     assert {
         "open_chrome",
         "weather_forecast",
+        "grocery_deals",
+        "web_search",
         "calendar_create",
         "calendar_list",
         "run_script",

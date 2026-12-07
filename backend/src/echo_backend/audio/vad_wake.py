@@ -68,6 +68,11 @@ class VoiceDetector:
         self.wake.reset()
         self.vad.reset_states()
 
+    def finish_segment(self) -> PCM | None:
+        audio = np.concatenate(self.frames) if self.voiced and self.frames else None
+        self.reset()
+        return audio
+
     def process(
         self, frame: PCM, state: AssistantState, rms: float, *, echo: bool = False
     ) -> Detection | None:
@@ -82,7 +87,7 @@ class VoiceDetector:
             )
             if voiced:
                 self.barge_silence = 0
-                if len(self.barge_frames) < 48:
+                if len(self.barge_frames) < 96:
                     self.barge_frames.append(frame)
                 else:
                     self.barge_overlong = True
@@ -134,7 +139,5 @@ class VoiceDetector:
             if (self.voiced and self.silent >= cfg.wake_word.silence_hangover_sec * 16000) or len(
                 self.frames
             ) * 512 >= 30 * 16000:
-                audio = np.concatenate(self.frames) if self.voiced else None
-                self.reset()
-                return Detection("utterance", audio)
+                return Detection("utterance", self.finish_segment())
         return None

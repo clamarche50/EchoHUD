@@ -2,11 +2,16 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import AsyncIterator
+import sqlite3
+import subprocess
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
+from functools import partial
 from time import monotonic
-from uuid import uuid4
+from typing import Literal
+from uuid import UUID, uuid4
 
+import anyio
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from langchain_core.tools import StructuredTool
@@ -18,6 +23,7 @@ from echo_backend.agent.graph import ConfirmationGate, run_turn
 from echo_backend.agent.memory import Notes, checkpoints
 from echo_backend.audio.capture import PCM, SpectrumAnalyzer, microphone
 from echo_backend.audio.vad_wake import VoiceDetector
+from echo_backend.bookmarks import Bookmarks
 from echo_backend.config import (
     CONFIG_DIR,
     DATA_DIR,
@@ -26,10 +32,15 @@ from echo_backend.config import (
     load_config,
     save_recognizer,
 )
+from echo_backend.delivery import Outbox, SlowClient
+from echo_backend.dictation import DEFAULT_STOP, Dictation, dictation_request, stop_phrase
+from echo_backend.foreground import Generation, foreground
 from echo_backend.protocol import (
     ActivityEvent,
     AgentStateEvent,
     AssistantState,
+    AudioControlState,
+    BookmarkDraft,
     CalendarStatus,
     CardEvent,
     ConfirmationEvent,
@@ -38,14 +49,22 @@ from echo_backend.protocol import (
     ServerEvent,
     SpectrumEvent,
     StateEvent,
+    TaskWorkRequest,
     TranscriptEvent,
+    WorkspaceAck,
+    WorkspaceSnapshot,
 )
-from echo_backend.speech.stt import Transcriber
+from echo_backend.speech.stt import Transcriber, task_vocabulary
 from echo_backend.speech.tts import Speaker
 from echo_backend.tools import calendar_tools
+from echo_backend.tools.browser import blank_chrome_request, open_chrome
+from echo_backend.tools.cards import copy_text
+from echo_backend.tools.desktop import InvocationSource
+from echo_backend.tools.groceries import GroceryRequest
 from echo_backend.tools.registry import Entry, build_registry
 from echo_backend.tools.system_tools import Timers
 from echo_backend.tools.workbench import Workbench
+from echo_backend.workspace import Workspace
 
 log = logging.getLogger(__name__)
 ORIGINS = {
@@ -64,23 +83,85 @@ class Runtime:
         self.detail: str | None = None
         self.muted = False
         self.detector: VoiceDetector | None = None
-        self.clients: set[asyncio.Queue[ServerEvent]] = set()
+        self.dictation: Dictation | None = None
+        self.clients: set[Outbox] = set()
         self.turn: asyncio.Task[None] | None = None
         self.voice_answer: asyncio.Task[None] | None = None
         self.agent_state: AgentStateEvent | None = AgentStateEvent(state="idle", label="Standby")
         self.gate = ConfirmationGate(self.confirmation)
-        self.stop_gate = ConfirmationGate(self.confirmation)
+        self.workspace = Workspace(DATA_DIR)
+        self.bookmarks = Bookmarks(self.workspace, config)
+        self.task_id = self.workspace.active
+        self.owner: Generation | None = None
+        self.card_generation: Generation | None = None
+        self.floor_lock = asyncio.Lock()
         self.stop_check: asyncio.Task[None] | None = None
+        self.pending_playback: tuple[PCM, asyncio.Task[None]] | None = None
         self.timers = Timers(self.alert)
-        self.workbench = Workbench(config, DATA_DIR, self.publish)
+        self.workbench = Workbench(
+            config,
+            self.workspace.task_directory(self.task_id),
+            self.publish,
+            reminder_directory=DATA_DIR,
+        )
+        self.job_scopes = {self.task_id: self.workbench.projects.jobs}
+        self.workbench.cards.restore(self.workspace.restored_cards(self.task_id))
         self.registry: dict[str, Entry] | None = None
         self.transcriber = Transcriber(config.speech)
         self.speaker = Speaker(config, self.publish)
+        self.speaker.voice_notice = self.voice_notice
         self.question: CardEvent | None = None
         self.calendar_task: asyncio.Task[None] | None = None
-        self.last_transcript: TranscriptEvent | None = None
+        last = self.workspace.answer(self.task_id)
+        self.last_transcript = TranscriptEvent(role="assistant", text=last) if last else None
         self.last_spectrum = 0.0
         self.audio_error: str | None = None
+
+    def audio_controls(self) -> AudioControlState:
+        g = self.owner
+        return AudioControlState(
+            task_id=self.task_id,
+            turn_id=g.turn_id if g else None,
+            generation_id=g.generation_id if g else None,
+            can_listen=self.detector is not None and not self.muted and not self.audio_error,
+            audio_enabled=g is not None and not g.silent,
+            effects_held=g is not None and g.held.is_set(),
+            source_label=self.workbench.desktop.source_label,
+            input_mode=(
+                "muted"
+                if self.muted
+                else "unavailable"
+                if self.detector is None
+                else "listening"
+                if self.state == AssistantState.LISTENING
+                else "approval"
+                if self.gate.pending
+                else "busy"
+                if g
+                else "standby"
+            ),
+            playback=(
+                "stopped" if g and g.silent else "playing" if self.speaker.playing else "quiet"
+            ),
+        )
+
+    def start_turn(self, run: Callable[[], Awaitable[None]]) -> asyncio.Task[None]:
+        owner = Generation(self.task_id)
+        self.owner = owner
+        self.publish(self.audio_controls())
+
+        async def owned() -> None:
+            mark = foreground.set(owner)
+            try:
+                await run()
+            finally:
+                foreground.reset(mark)
+                if self.owner is owner:
+                    self.owner = None
+                    self.publish(self.audio_controls())
+
+        self.turn = asyncio.create_task(owned())
+        return self.turn
 
     def snapshot(self) -> StateEvent:
         return StateEvent(
@@ -100,31 +181,45 @@ class Runtime:
         )
 
     def publish(self, event: ServerEvent) -> None:
+        owner = foreground.get()
+        if owner and (owner.superseded.is_set() or owner not in (self.owner, self.card_generation)):
+            return
+        if owner and owner.silent and isinstance(event, SpectrumEvent) and event.source == "tts":
+            return
         if isinstance(event, TranscriptEvent):
             self.last_transcript = event
+            if event.is_final and event.role == "assistant":
+                self.workspace.save_answer(self.task_id, event.text)
+        durable_card = isinstance(event, CardEvent) and self.workspace.record_card(
+            self.task_id, event
+        )
         if isinstance(event, SpectrumEvent):
             now = monotonic()
             if now - self.last_spectrum < 1 / 60:
                 return
             self.last_spectrum = now
+        updated = (
+            self.workspace_snapshot()
+            if durable_card and any(q.workspace for q in self.clients)
+            else None
+        )
         for queue in self.clients:
-            if isinstance(event, SpectrumEvent) and queue.qsize() >= 4:
-                continue
-            queue.put_nowait(event)
+            queue.put_nowait(updated if queue.workspace and updated is not None else event)
 
     def transition(self, state: AssistantState, detail: str | None = None) -> None:
-        if self.stop_gate.pending:
-            if state == AssistantState.SPEAKING:
-                return
-            if state in (AssistantState.IDLE, AssistantState.ERROR):
-                self.stop_gate.resolve(self.stop_gate.pending.action_id, False)
+        owner = foreground.get()
+        if owner and (owner.superseded.is_set() or owner is not self.owner):
+            return
+        if state == AssistantState.SPEAKING and owner and owner.silent:
+            return
         previous = self.state
         self.state, self.detail = state, detail
         self.publish(self.snapshot())
+        self.publish(self.audio_controls())
         if state == AssistantState.IDLE:
             self.phase(AgentStateEvent(state="idle", label=detail or "Standby"))
         elif state == AssistantState.LISTENING:
-            self.phase(AgentStateEvent(state="listening", label="Listening..."))
+            self.phase(AgentStateEvent(state="listening", label=detail or "Listening..."))
         elif state == AssistantState.SPEAKING:
             self.phase(AgentStateEvent(state="responding", label="Responding..."))
         elif state in (AssistantState.CONFIRMATION, AssistantState.ERROR):
@@ -135,31 +230,23 @@ class Runtime:
             self.phase(AgentStateEvent(state="thinking", label=detail or "Preparing request..."))
 
     def phase(self, event: AgentStateEvent) -> None:
-        if self.gate.pending or self.stop_gate.pending or self.state == AssistantState.ERROR:
+        owner = foreground.get()
+        if owner and owner.superseded.is_set():
+            return
+        if self.gate.pending or self.state == AssistantState.ERROR:
             return
         if event != self.agent_state:
             self.agent_state = event
             self.publish(event)
 
     def confirmation(self, request: ConfirmationEvent) -> None:
-        if self.gate.pending and self.stop_gate.pending:
-            self.stop_gate.resolve(self.stop_gate.pending.action_id, False)
-        if request.tool_name == "selected_text":
-            try:
-                self.workbench.desktop.remember_source()
-            except Exception:
-                self.workbench.desktop.source = None
         if self.detector:
             self.detector.reset()
         self.transition(AssistantState.CONFIRMATION)
         self.publish(request)
 
     def activity(self, event: ActivityEvent) -> None:
-        if (
-            not self.gate.pending
-            and not self.stop_gate.pending
-            and self.state != AssistantState.SPEAKING
-        ):
+        if not self.gate.pending and self.state != AssistantState.SPEAKING:
             state = (
                 AssistantState.TOOL_CALL if event.step.node == "tools" else AssistantState.THINKING
             )
@@ -179,16 +266,51 @@ class Runtime:
             log.exception("Voice confirmation failed")
 
     def resolve_confirmation(self, action_id: str, approved: bool) -> None:
-        if not self.gate.resolve(action_id, approved):
-            self.stop_gate.resolve(action_id, approved)
+        self.gate.resolve(action_id, approved)
+
+    async def stop_audio(self, owner: Generation, *, hold: bool) -> None:
+        if owner is not self.owner:
+            return
+        owner.silent = True
+        if hold:
+            owner.held.set()
+            if self.gate.pending:
+                self.gate.resolve(self.gate.pending.action_id, False)
+        await self.speaker.interrupt()
+        if self.owner is owner:
+            if self.state == AssistantState.SPEAKING:
+                self.transition(AssistantState.THINKING, "Audio stopped")
+            self.publish(self.audio_controls())
+
+    async def playback_commands(self) -> None:
+        while self.pending_playback:
+            pcm, turn = self.pending_playback
+            self.pending_playback = None
+            if self.turn is turn and not turn.done():
+                await self.check_stop(pcm, turn)
 
     async def check_stop(self, pcm: PCM, turn: asyncio.Task[None]) -> None:
         try:
             spoken = (
-                (await self.transcriber.transcribe(pcm)).casefold().strip().rstrip(".!?").strip()
+                (await self.transcriber.transcribe(pcm)).casefold().strip().rstrip(".!").strip()
+            )
+            # One short lead-in can share a VAD segment with an explicit playback command.
+            # Reject reported speech, negation and questions before considering that suffix.
+            tokens = re.findall(r"[\w’']+", spoken)
+            suffix = re.fullmatch(
+                r"(?:[\w’']+ ){0,2}(?:stop talking|arrête de parler)(?: please)?",
+                " ".join(tokens),
+            )
+            indirect = re.search(
+                r"\b(?:never|not|no|ne|pas|why|when|if|should|would|could|can|say|says|said|"
+                r"means?|phrase|word|dit|dis|dire|pourquoi|sans)\b|n['’]t\b|n['’]arrête",
+                spoken,
+            )
+            explicit = spoken in {"stop", "arrête"} or (
+                suffix and not indirect and "?" not in spoken
             )
             if (
-                spoken != "stop"
+                not explicit
                 or self.state != AssistantState.SPEAKING
                 or self.muted
                 or self.turn is not turn
@@ -196,30 +318,22 @@ class Runtime:
                 or self.gate.pending
             ):
                 return
-            approved = await self.stop_gate.ask(
-                "stop_response", {}, summary="Stop this response and keep the written text?"
-            )
-            if (
-                self.turn is not turn
-                or turn.done()
-                or self.gate.pending
-                or self.snapshot().state != AssistantState.CONFIRMATION
-            ):
-                return
-            if self.detector:
-                self.detector.reset()
-            if approved:
-                await self.interrupt()
-                self.transition(AssistantState.IDLE)
-            else:
-                self.transition(AssistantState.SPEAKING)
+            if self.owner:
+                await self.stop_audio(self.owner, hold=spoken in {"stop", "arrête"})
         except Exception:
             log.exception("Playback stop recognition failed")
 
     async def announce_reminder(self, key: str, title: str) -> None:
         await self.alert("Reminder: " + title, reminder_id=key)
 
-    async def alert(self, message: str, *, reminder_id: str | None = None) -> None:
+    async def alert(
+        self, message: str, *, reminder_id: str | None = None, watch_task: str | None = None
+    ) -> None:
+        if watch_task is not None and (
+            self.task_id != watch_task or self.muted or self.state != AssistantState.IDLE
+            or self.turn and not self.turn.done()
+        ):
+            return
         while self.state not in (AssistantState.IDLE, AssistantState.ERROR) or (
             self.turn and not self.turn.done()
         ):
@@ -234,23 +348,107 @@ class Runtime:
 
         async def play() -> None:
             try:
-                self.publish(TranscriptEvent(role="assistant", text=message))
+                if watch_task is None:
+                    self.publish(TranscriptEvent(role="assistant", text=message))
+                elif self.task_id != watch_task or self.muted:
+                    return
                 await self.speaker.speak(text(), lambda: self.transition(AssistantState.SPEAKING))
             except Exception:
                 log.exception("Timer playback failed")
             finally:
                 self.transition(AssistantState.IDLE)
 
-        self.turn = asyncio.create_task(play())
+        turn = self.start_turn(play)
         with suppress(asyncio.CancelledError):
-            await self.turn
+            await turn
 
-    async def respond(self, prompt: str, *, clarification: bool = False) -> None:
+    def finish_dictation(self) -> None:
+        session = self.dictation
+        if session and not session.closing:
+            pcm = self.detector.finish_segment() if self.detector else None
+            if pcm is not None:
+                session.enqueue(pcm)
+            session.finish(session.notice)
+
+    async def dictate(self, phrase: str) -> None:
+        if self.muted or self.detector is None or self.audio_error:
+            self.publish(
+                TranscriptEvent(role="assistant", text="Enable the microphone to dictate.")
+            )
+            return
+        session = Dictation(phrase)
+        self.detector.reset()
+        self.dictation = session
+        self.transition(AssistantState.LISTENING, f"Dictating · Say “{session.phrase}” to finish")
+        try:
+            while not session.closing or not session.audio.empty():
+                pcm = await session.audio.get()
+                if pcm is None:
+                    break
+                if session.append(await self.transcriber.transcribe(pcm)):
+                    break
+                self.publish(TranscriptEvent(role="assistant", text=session.text, is_final=False))
+        except Exception:
+            log.exception("Dictation recognition failed")
+            session.notice = "Recognition stopped. Review the captured text."
+        finally:
+            self.dictation = None
+            self.detector.reset()
+        self.publish(TranscriptEvent(role="assistant", text=session.text or "No speech captured."))
+        if session.text:
+            self.workbench.cards.show(
+                "Transcription", session.text, {"Copy": copy_text}, editable=True
+            )
+        if session.notice:
+            self.workbench.cards.show("Dictation", session.notice, {})
+
+    async def respond(
+        self,
+        prompt: str,
+        *,
+        clarification: bool = False,
+        grocery_request: GroceryRequest | None = None,
+    ) -> None:
+        if not grocery_request and not clarification:
+            phrase = dictation_request(prompt)
+            if phrase:
+                await self.dictate(phrase)
+                return
+            window = blank_chrome_request(prompt)
+            if window is not None:
+                try:
+                    result = await asyncio.to_thread(open_chrome, "", window)
+                except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                    result = f"Could not open Google Chrome: {exc}"
+                self.publish(TranscriptEvent(role="assistant", text=result))
+                return
         self.transition(AssistantState.THINKING, "Preparing request...")
         if self.registry is None:
             self.registry = await build_registry(
-                Notes(DATA_DIR), self.timers, CONFIG_DIR / "mcp_servers.json", self.workbench
+                Notes(self.workspace.task_directory(self.task_id)),
+                self.timers,
+                CONFIG_DIR / "mcp_servers.json",
+                self.workbench,
             )
+        if prompt.casefold().strip(" .!?") in {
+            "repeat the last sentence",
+            "repeat that sentence",
+            "répète la dernière phrase",
+        }:
+            last = self.speaker.last_completed
+            if last:
+
+                async def sentence() -> AsyncIterator[str]:
+                    yield last.text
+
+                await self.speaker.speak(
+                    sentence(), lambda: self.transition(AssistantState.SPEAKING)
+                )
+            else:
+                self.workbench.cards.show(
+                    "Repeat sentence", "No completed sentence in this session.", {}
+                )
+            return
         pending: CardEvent | None = None
 
         async def ask_clarification(question: str, choices: list[str] | None = None) -> str:
@@ -278,19 +476,86 @@ class Runtime:
                 StructuredTool.from_function(coroutine=ask_clarification), False
             ),
         }
-        queue: asyncio.Queue[str | None] = asyncio.Queue()
+        requested_phrase: str | None = None
+
+        async def start_dictation(stop_words: str = DEFAULT_STOP) -> str:
+            """Begin live microphone dictation of the user's upcoming speech. Use their chosen
+            stop phrase when supplied. Do not use for an existing file or quoted passage."""
+            nonlocal requested_phrase
+            requested_phrase = stop_phrase(stop_words)
+            return f"Dictation will listen until you say {requested_phrase}."
+
+        if re.search(r"dictat|transcri|dictée|write down|take down|speech to text", prompt, re.I):
+            registry["start_dictation"] = Entry(
+                StructuredTool.from_function(coroutine=start_dictation), False
+            )
+
+        async def work_bookmark(
+            action: Literal["list", "capture", "resume", "edit"], name: str = ""
+        ) -> str:
+            """Save, list, revise or resume a local work bookmark in this task. The user selects
+            resources and the next step in the HUD. Resuming only reviews their current state."""
+            rows = [
+                item for item in self.workspace_snapshot().bookmarks if item.task_id == self.task_id
+            ]
+            if action == "list":
+                return "Work bookmarks: " + (
+                    ", ".join(item.title for item in rows) or "none in this task."
+                )
+            match = [item for item in rows if item.title.casefold() == name.strip().casefold()]
+            if action != "capture" and len(match) != 1:
+                return "Choose the bookmark by name and task in the HUD's Work bookmarks section."
+            if action == "resume":
+                await self.bookmarks.review(match[0].bookmark_id, match[0].revision, self.workbench)
+                return "The next step and resource checks are in the HUD. Choose what to reopen."
+            self.workbench.cards.show(
+                "Work bookmark",
+                "Choose the resources and next step in Work bookmarks.",
+                {},
+                transient=True,
+                bookmark_editor="new" if action == "capture" else match[0].bookmark_id,
+            )
+            return "The bookmark form is ready in the HUD."
+
+        registry["work_bookmark"] = Entry(
+            StructuredTool.from_function(coroutine=work_bookmark), False
+        )
+        available = asyncio.Event()
+        speech_buffer = ""
+        speech_finished = False
+        speech_overflow = False
         partial: list[str] = []
+        owner = foreground.get()
 
         def token(value: str) -> None:
+            if owner and owner.superseded.is_set():
+                return
             if not partial:
                 self.phase(AgentStateEvent(state="responding", label="Responding..."))
             partial.append(value)
             self.publish(TranscriptEvent(role="assistant", text="".join(partial), is_final=False))
-            queue.put_nowait(value)
+
+        def speak_text(value: str) -> None:
+            nonlocal speech_buffer, speech_overflow
+            if (owner and owner.silent) or speech_overflow:
+                return
+            if len(speech_buffer) + len(value) > 16000:
+                speech_buffer += " Further details are in the HUD."
+                speech_overflow = True
+            else:
+                speech_buffer += value
+            available.set()
 
         async def tokens() -> AsyncIterator[str]:
-            while (value := await queue.get()) is not None:
-                yield value
+            nonlocal speech_buffer
+            while True:
+                await available.wait()
+                available.clear()
+                batch, speech_buffer = speech_buffer, ""
+                if batch and not (owner and owner.silent):
+                    yield batch
+                if speech_finished and not speech_buffer:
+                    return
 
         async with checkpoints(DATA_DIR) as saver, asyncio.TaskGroup() as tasks:
 
@@ -298,7 +563,7 @@ class Runtime:
                 if self.gate.pending is None:
                     self.transition(AssistantState.SPEAKING)
 
-            tasks.create_task(self.speaker.speak(tokens(), speaking))
+            playback = tasks.create_task(self.speaker.speak(tokens(), speaking))
             try:
                 with tracing_context(enabled=False):
                     answer = await run_turn(
@@ -311,11 +576,23 @@ class Runtime:
                         token,
                         phase=self.phase,
                         clarification=clarification,
+                        grocery_request=grocery_request,
+                        thread_id=self.task_id,
+                        spoken=speak_text,
+                        source_metadata={"application": self.workbench.desktop.source_label}
+                        if self.workbench.desktop.source_label
+                        else {},
                     )
                 self.publish(TranscriptEvent(role="assistant", text=answer))
             finally:
-                queue.put_nowait(None)
+                speech_finished = True
+                available.set()
+                if owner and owner.silent:
+                    playback.cancel()
 
+        if requested_phrase is not None:
+            await self.dictate(requested_phrase)
+            return
         if pending is None and answer.rstrip().endswith("?"):
             # Some models ask in ordinary prose even when offered a clarification tool.
             question = re.split(r"(?<=[.!?])\s+|\n+", answer.strip())[-1]
@@ -329,13 +606,18 @@ class Runtime:
             self.publish(CardEvent(card_id=self.question.card_id, removed=True))
             self.question = None
 
-    async def answer_question(self, text: str) -> None:
+    async def typed_turn(self, text: str, *, grocery_request: GroceryRequest | None = None) -> None:
         try:
             self.publish(TranscriptEvent(role="user", text=text))
-            await self.respond(text, clarification=True)
+            if grocery_request:
+                await self.respond(
+                    "Compare nearby grocery prices.", grocery_request=grocery_request
+                )
+            else:
+                await self.respond(text, clarification=True)
             self.transition(AssistantState.IDLE)
         except Exception:
-            log.exception("Clarification reply failed")
+            log.exception("Typed turn failed")
             self.transition(AssistantState.ERROR, "Reply failed. Check backend logs.")
 
     async def on_utterance(self, pcm: PCM | None) -> None:
@@ -343,7 +625,14 @@ class Runtime:
             if self.detail != "Transcribing..." or self.state != AssistantState.THINKING:
                 self.transition(AssistantState.THINKING, "Transcribing...")
             try:
-                text = await self.transcriber.transcribe(pcm)
+                hints=await asyncio.to_thread(self.workbench.documents.preferences,"vocabulary")
+                token=task_vocabulary.set(tuple(hints))
+                try:
+                    text = await self.transcriber.transcribe(pcm)
+                finally:
+                    task_vocabulary.reset(token)
+                if self.owner:
+                    self.owner.language = self.transcriber.last_language
                 if text:
                     clarification = self.question is not None
                     self.clear_question()
@@ -356,6 +645,13 @@ class Runtime:
         self.transition(AssistantState.IDLE)
 
     async def interrupt(self) -> None:
+        if self.card_generation:
+            self.card_generation.revoke()
+        owner = self.owner
+        if owner:
+            owner.revoke()
+        if self.gate.pending:
+            self.gate.resolve(self.gate.pending.action_id, False)
         if self.voice_answer and not self.voice_answer.done():
             self.voice_answer.cancel()
             with suppress(asyncio.CancelledError):
@@ -365,12 +661,35 @@ class Runtime:
             with suppress(asyncio.CancelledError):
                 await self.turn
         await self.speaker.interrupt()
+        if self.owner is owner:
+            self.owner = None
+
+    def voice_notice(self, detail: str) -> None:
+        self.workbench.cards.show("Speech unavailable",detail,{})
+
+    async def watch_sources(self) -> None:
+        while True:
+            await asyncio.sleep(60)
+            bench = self.workbench
+            if not (bench.desktop.data / "selected-work.db").exists():
+                continue
+            try:
+                notices = await asyncio.to_thread(bench.documents.poll_watches)
+                if notices and bench is self.workbench:
+                    bench.cards.show("Selected sources", "\n".join(n.message for n in notices), {})
+                    if any(n.announce for n in notices):
+                        await self.alert(
+                            "Your watched files have an update.", watch_task=self.task_id
+                        )
+            except (ValueError, OSError, sqlite3.Error):
+                log.info("Source watch deferred")
 
     async def capture(self) -> None:
         analyzer = SpectrumAnalyzer()
         try:
             async with microphone(self.config.audio) as frames:
                 self.detector = await asyncio.to_thread(VoiceDetector, self.config)
+                self.publish(self.audio_controls())
                 while True:
                     frame = await frames.get()
                     if self.muted:
@@ -385,21 +704,25 @@ class Runtime:
                     if echo and self.state == AssistantState.CONFIRMATION:
                         continue
                     detection = self.detector.process(frame, self.state, event.rms, echo=echo)
+                    if self.dictation is not None:
+                        if detection and detection.pcm is not None:
+                            self.dictation.enqueue(detection.pcm)
+                        continue
                     if detection and detection.kind == "playback_command":
                         if (
                             detection.pcm is not None
                             and self.turn
                             and not self.turn.done()
-                            and (self.stop_check is None or self.stop_check.done())
                         ):
-                            self.stop_check = asyncio.create_task(
-                                self.check_stop(detection.pcm, self.turn)
-                            )
+                            self.pending_playback = (detection.pcm, self.turn)
+                            if self.stop_check is None or self.stop_check.done():
+                                self.stop_check = asyncio.create_task(self.playback_commands())
                     elif detection and detection.kind == "start":
+                        self.workbench.desktop.use_source(self.workbench.desktop.sample_source())
                         await self.interrupt()
                         self.transition(AssistantState.LISTENING)
                     elif detection and self.state == AssistantState.CONFIRMATION:
-                        request = self.gate.pending or self.stop_gate.pending
+                        request = self.gate.pending
                         if (
                             request
                             and detection.pcm is not None
@@ -412,9 +735,11 @@ class Runtime:
                         self.transition(AssistantState.IDLE)
                     elif detection:
                         self.transition(AssistantState.THINKING, "Transcribing...")
-                        self.turn = asyncio.create_task(self.on_utterance(detection.pcm))
+                        self.start_turn(partial(self.on_utterance, detection.pcm))
         except Exception as exc:
             log.exception("Microphone or wake-word initialization failed")
+            if self.dictation:
+                self.dictation.finish("Microphone unavailable. Review the captured text.")
             self.audio_error = str(exc)
             self.transition(AssistantState.ERROR, self.audio_error)
 
@@ -447,11 +772,11 @@ class Runtime:
             self.calendar_task = None
             self.publish(self.calendar_status(detail))
 
-    async def control(self, command: ControlCommand) -> None:
+    async def control(
+        self, command: ControlCommand, *, source: InvocationSource | None = None
+    ) -> None:
         if command.action in ("meeting_contacts", "meeting_guests", "confirm_action"):
             pending = self.gate.pending
-            if command.action == "confirm_action" and pending is None:
-                pending = self.stop_gate.pending
             organizer = self.gate.organizer
             if not pending or pending.action_id != command.payload.get("action_id"):
                 return
@@ -547,14 +872,24 @@ class Runtime:
                         if self.detector:
                             self.detector.reset()
                         self.transition(AssistantState.THINKING, "Preparing request...")
-                        self.turn = asyncio.create_task(self.answer_question(text.strip()))
+                        self.start_turn(lambda: self.typed_turn(text.strip()))
                     return
-                reply = await self.workbench.cards.choose(key, choice, text)
-                if reply:
-                    self.publish(TranscriptEvent(role="assistant", text=reply))
+                if self.card_generation or key not in self.workbench.cards.events:
+                    return
+                self.card_generation = Generation(self.task_id)
+                mark = foreground.set(self.card_generation)
+                try:
+                    reply = await self.workbench.cards.choose(key, choice, text)
+                    if reply:
+                        self.publish(TranscriptEvent(role="assistant", text=reply))
+                finally:
+                    foreground.reset(mark)
+                    self.card_generation = None
             return
         if command.action == "toggle_mute":
             self.muted = not self.muted
+            if self.muted and self.dictation:
+                self.finish_dictation()
         elif command.action == "confirm_action":
             approved = command.payload.get("approved")
             action_id = command.payload.get("action_id")
@@ -582,22 +917,243 @@ class Runtime:
                     self.config.speech = speech
                     self.transcriber = Transcriber(speech)
             self.config.wake_word, self.config.agent = wake, agent
-        elif command.action in ("trigger_listen", "interrupt"):
-            if self.state == AssistantState.SPEAKING or self.stop_gate.pending:
-                return
-            await self.interrupt()
-            if self.detector:
-                self.detector.reset()
-            if self.audio_error:
-                self.transition(AssistantState.ERROR, self.audio_error)
-            elif command.action == "trigger_listen" and not self.muted:
-                self.transition(AssistantState.LISTENING)
-            else:
-                self.transition(AssistantState.IDLE)
+        elif command.action in (
+            "trigger_listen",
+            "interrupt",
+            "take_floor",
+            "stop_audio",
+            "cancel_task",
+        ):
+            async with self.floor_lock:
+                await self.floor_control(command, source)
             return
         if self.muted and self.detector:
             self.detector.reset()
         self.publish(self.snapshot())
+        self.publish(self.audio_controls())
+
+    async def floor_control(
+        self, command: ControlCommand, source: InvocationSource | None = None
+    ) -> None:
+        owner = self.owner
+        if command.action in {"stop_audio", "cancel_task", "take_floor"} and (
+            command.payload.get("task_id") != self.task_id
+            or command.payload.get("generation_id") != (owner.generation_id if owner else None)
+        ):
+            return
+        if command.action in ("stop_audio", "interrupt"):
+            if self.dictation:
+                self.finish_dictation()
+                return
+            if self.card_generation:
+                self.card_generation.held.set()
+            if owner:
+                await self.stop_audio(owner, hold=True)
+            return
+        if command.action == "cancel_task" and not owner:
+            return
+        if command.action in ("trigger_listen", "take_floor") and (self.muted or self.audio_error):
+            return
+        detail = owner.cancellation_detail() if owner and command.action == "cancel_task" else None
+        if command.action != "cancel_task":
+            self.workbench.desktop.use_source(source or InvocationSource())
+        await self.interrupt()
+        if self.detector:
+            self.detector.reset()
+        self.transition(
+            AssistantState.IDLE if command.action == "cancel_task" else AssistantState.LISTENING,
+            detail,
+        )
+
+    def workspace_snapshot(self) -> WorkspaceSnapshot:
+        cards = list(self.workbench.cards.events.values())
+        if self.question:
+            cards.append(self.question)
+        return self.workspace.snapshot(cards)
+
+    async def bookmark_control(self, command: ControlCommand) -> WorkspaceAck:
+        data = command.payload
+        command_id = str(data.get("command_id", ""))[:64]
+        try:
+            if (
+                str(UUID(command_id)) != command_id
+                or data.get("epoch") != self.workspace.epoch
+                or data.get("expected_task") != self.task_id
+            ):
+                raise ValueError("Refresh this task before changing a bookmark.")
+            if data.get("operation") == "task_work":
+                service = self.workbench.documents
+                if service.lock.locked() or self.gate.pending:
+                    raise ValueError("A task review is already in progress.")
+                async with service.lock:
+                    req = TaskWorkRequest.model_validate(data.get("request"))
+                    if req.action == "history":
+                        files = self.workbench.files
+                        if files.journal.exists():
+                            await files.file_outcomes()
+                        jobs = self.workbench.projects.jobs
+                        if jobs.db.exists():
+                            self.workbench.cards.show("Project job receipts",
+                                await self.workbench.projects.project_job("status"), {})
+                    detail = await service.control(req)
+                return WorkspaceAck(command_id=command_id,accepted=True,detail=detail)
+            key, rev = data.get("bookmark_id", ""), data.get("revision", 0)
+            if not isinstance(key, str) or type(rev) is not int or rev < 0:
+                raise ValueError("Invalid bookmark revision.")
+            if data.get("operation") == "resume_bookmark":
+                task, _, _ = self.bookmarks.read(key, rev)
+                switch = ControlCommand(
+                    action="workspace", payload={**data, "operation": "switch", "task_id": task}
+                )
+                ack = self.workspace_control(switch)
+                if not ack.accepted:
+                    return ack
+                await self.bookmarks.review(key, rev, self.workbench)
+            else:
+                draft = (
+                    BookmarkDraft.model_validate(data.get("draft"))
+                    if data.get("operation") == "save_bookmark"
+                    else None
+                )
+                await asyncio.to_thread(
+                    self.bookmarks.change, command_id, self.task_id, key, rev, draft
+                )
+                if key:
+                    self.bookmarks.dismiss(key, self.workbench)
+                self.publish(self.workspace_snapshot())
+            return WorkspaceAck(command_id=command_id, accepted=True)
+        except ValidationError:
+            detail = "Check the bookmark name, next step, notes and selected resources."
+        except (OSError, subprocess.SubprocessError, sqlite3.Error):
+            detail = "A selected resource could not be verified. Check its path and permissions."
+        except ValueError as exc:
+            detail = str(exc)
+        return WorkspaceAck(command_id=command_id, accepted=False, detail=detail)
+
+    def workspace_control(self, command: ControlCommand) -> WorkspaceAck:
+        data = command.payload
+        key = data.get("command_id")
+        if not isinstance(key, str) or len(key) != 36:
+            raise ValueError("Missing workspace command identity.")
+        try:
+            valid = str(UUID(key)) == key
+        except ValueError:
+            valid = False
+        if not valid or data.get("epoch") != self.workspace.epoch:
+            return WorkspaceAck(command_id=key, accepted=False, detail="Refresh the workspace.")
+        if data.get("operation") == "grocery_search":
+            if data.get("expected_task") != self.task_id:
+                return WorkspaceAck(command_id=key, accepted=False, detail="Refresh this task.")
+            if (
+                self.owner
+                or self.gate.pending
+                or self.question
+                or self.card_generation
+                or self.state not in {AssistantState.IDLE, AssistantState.ERROR}
+            ):
+                return WorkspaceAck(
+                    command_id=key,
+                    accepted=False,
+                    detail="Finish or cancel the current turn first.",
+                )
+            try:
+                request = GroceryRequest.model_validate(data.get("request"))
+            except ValidationError:
+                return WorkspaceAck(
+                    command_id=key,
+                    accepted=False,
+                    detail="Enter 1–20 items, each up to 80 characters.",
+                )
+            self.transition(AssistantState.THINKING, "Preparing grocery search…")
+            self.start_turn(
+                partial(
+                    self.typed_turn,
+                    "Grocery list: " + ", ".join(request.items),
+                    grocery_request=request,
+                )
+            )
+            return WorkspaceAck(
+                command_id=key, accepted=True, detail="Review the search in the HUD."
+            )
+        if data.get("operation") == "save_draft":
+            if data.get("expected_task") != self.task_id:
+                return WorkspaceAck(
+                    command_id=key, accepted=False, detail="Switch back to this task."
+                )
+            card_id, rev, body = (data.get(k) for k in ("card_id", "revision", "body"))
+            if not isinstance(card_id, str) or type(rev) is not int or not isinstance(body, str):
+                return WorkspaceAck(command_id=key, accepted=False, detail="Invalid draft.")
+            try:
+                draft = self.workspace.save_draft(self.task_id, card_id, rev, body, key)
+            except ValueError as exc:
+                return WorkspaceAck(command_id=key, accepted=False, detail=str(exc))
+            if draft:
+                cards = self.workbench.cards
+                cards.actions.pop(card_id, None)
+                cards.owners.pop(card_id, None)
+                cards.events.pop(card_id, None)
+                cards.events[draft.card_id] = draft
+                cards.actions[draft.card_id] = {}
+                for queue in self.clients:
+                    if not queue.workspace:
+                        queue.put_nowait(CardEvent(card_id=card_id, removed=True))
+                        queue.put_nowait(draft)
+                self.publish(self.workspace_snapshot())
+            return WorkspaceAck(command_id=key, accepted=True)
+        operation = data.get("operation")
+        if (
+            operation not in ("create", "switch")
+            or (operation == "create" and (not data.get("title") or data.get("task_id")))
+            or (operation == "switch" and (not data.get("task_id") or data.get("title")))
+        ):
+            return WorkspaceAck(command_id=key, accepted=False, detail="Invalid task command.")
+        if (
+            self.owner
+            or self.card_generation
+            or self.workbench.documents.lock.locked()
+            or self.gate.pending
+            or self.state == AssistantState.LISTENING
+        ):
+            return WorkspaceAck(
+                command_id=key, accepted=False, detail="Finish or cancel this turn first."
+            )
+        fields = [data.get(k, "") for k in ("epoch", "expected_task", "task_id", "title")]
+        if not all(isinstance(f, str) for f in fields):
+            return WorkspaceAck(command_id=key, accepted=False, detail="Invalid task.")
+        try:
+            task = self.workspace.switch(
+                key, fields[0], fields[1], task_id=fields[2], title=fields[3]
+            )
+        except ValueError as exc:
+            return WorkspaceAck(command_id=key, accepted=False, detail=str(exc))
+        if task != self.task_id:
+            old = list(self.workbench.cards.events)
+            self.clear_question()
+            self.task_id = task
+            self.registry = None
+            self.workbench = Workbench(
+                self.config,
+                self.workspace.task_directory(task),
+                self.publish,
+                reminders=self.workbench.reminders,
+            )
+            self.workbench.projects.jobs = self.job_scopes.setdefault(
+                task, self.workbench.projects.jobs
+            )
+            self.speaker.last_completed = None
+            self.workbench.cards.restore(self.workspace.restored_cards(task))
+            last = self.workspace.answer(task)
+            self.last_transcript = TranscriptEvent(role="assistant", text=last)
+            for queue in self.clients:
+                if not queue.workspace:
+                    for card_id in old:
+                        queue.put_nowait(CardEvent(card_id=card_id, removed=True))
+                    for card in self.workbench.cards.events.values():
+                        queue.put_nowait(card)
+                queue.put_nowait(self.last_transcript)
+            self.publish(self.audio_controls())
+        self.publish(self.workspace_snapshot())
+        return WorkspaceAck(command_id=key, accepted=True)
 
 
 def create_app(config: Config | None = None) -> FastAPI:
@@ -606,6 +1162,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         task = asyncio.create_task(runtime.capture())
+        watches = asyncio.create_task(runtime.watch_sources())
         reminders = asyncio.create_task(
             runtime.workbench.reminders.watch(runtime.announce_reminder)
         )
@@ -616,6 +1173,11 @@ def create_app(config: Config | None = None) -> FastAPI:
                 task_to_cancel = runtime.calendar_task
                 task_to_cancel.cancel()
                 await asyncio.gather(task_to_cancel, return_exceptions=True)
+            watches.cancel()
+            await asyncio.gather(watches,return_exceptions=True)
+            for jobs in runtime.job_scopes.values():
+                for key in list(jobs.live):
+                    await jobs.cancel(key)
             reminders.cancel()
             with suppress(asyncio.CancelledError):
                 await reminders
@@ -645,57 +1207,138 @@ def create_app(config: Config | None = None) -> FastAPI:
             await ws.close(code=1008)
             return
         await ws.accept()
-        queue: asyncio.Queue[ServerEvent] = asyncio.Queue()
+        phases = ws.query_params.get("agent_state") == "1"
+        audio = ws.query_params.get("audio_controls") == "1"
+        workspace = ws.query_params.get("workspace") == "1"
+        queue = Outbox(phases=phases, audio=audio, workspace=workspace)
         runtime.clients.add(queue)
         queue.put_nowait(runtime.snapshot())
-        phases = ws.query_params.get("agent_state") == "1"
+        if audio:
+            queue.put_nowait(runtime.audio_controls())
+        if workspace:
+            queue.put_nowait(runtime.workspace_snapshot())
         if phases and runtime.agent_state:
             queue.put_nowait(runtime.agent_state)
         if runtime.last_transcript:
             queue.put_nowait(runtime.last_transcript)
-        for card in runtime.workbench.cards.events.values():
-            queue.put_nowait(card)
-        if runtime.question:
+        if not workspace:
+            for card in runtime.workbench.cards.events.values():
+                queue.put_nowait(card)
+        if runtime.question and not workspace:
             queue.put_nowait(runtime.question)
-        request = runtime.gate.pending or runtime.stop_gate.pending
+        request = runtime.gate.pending
         if request:
             queue.put_nowait(request)
 
         async def send() -> None:
             while True:
                 event = await queue.get()
-                if isinstance(event, AgentStateEvent) and not phases:
-                    continue
-                await asyncio.wait_for(ws.send_text(event.model_dump_json()), timeout=5)
+                async with asyncio.timeout(5):
+                    await ws.send_text(event.model_dump_json())
 
         async def receive() -> None:
+            prepared: tuple[str, str, float, InvocationSource] | None = None
+            bookmark_busy = False
+
+            async def handle_bookmark(cmd: ControlCommand) -> None:
+                nonlocal bookmark_busy
+                try:
+                    queue.put_nowait(await runtime.bookmark_control(cmd))
+                finally:
+                    bookmark_busy = False
+
             while True:
                 raw = await ws.receive_text()
                 try:
-                    await runtime.control(ControlCommand.model_validate_json(raw))
+                    command = ControlCommand.model_validate_json(raw)
+                    if command.action == "pin_source":
+                        pin = command.payload.get("pin_id")
+                        if workspace and isinstance(pin, str) and len(pin) == 36:
+                            prepared = (
+                                pin,
+                                runtime.task_id,
+                                monotonic() + 4,
+                                runtime.workbench.desktop.sample_source(),
+                            )
+                    elif command.action == "workspace":
+                        if workspace:
+                            if command.payload.get("operation") in (
+                                "task_work",
+                                "resume_bookmark",
+                                "save_bookmark",
+                                "delete_bookmark",
+                            ):
+                                if bookmark_busy:
+                                    queue.put_nowait(
+                                        WorkspaceAck(
+                                            command_id=str(command.payload.get("command_id", "")),
+                                            accepted=False,
+                                            detail="A bookmark operation is in progress.",
+                                        )
+                                    )
+                                else:
+                                    bookmark_busy = True
+                                    tasks.start_soon(handle_bookmark, command)
+                            else:
+                                queue.put_nowait(runtime.workspace_control(command))
+                    elif command.action not in {"stop_audio", "cancel_task", "take_floor"} or audio:
+                        source = None
+                        if command.action in {"take_floor", "trigger_listen"}:
+                            if (
+                                prepared
+                                and prepared[0] == command.payload.get("pin_id")
+                                and prepared[1] == runtime.task_id
+                                and monotonic() < prepared[2]
+                            ):
+                                source = prepared[3]
+                            prepared = None
+                        if source:
+                            await runtime.control(command, source=source)
+                        else:
+                            await runtime.control(command)
                 except (ValidationError, ValueError):
                     queue.put_nowait(
                         StateEvent(state=AssistantState.ERROR, detail="Invalid control or setting")
                     )
 
-        tasks = [asyncio.create_task(send()), asyncio.create_task(receive())]
         try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                with suppress(WebSocketDisconnect, TimeoutError):
-                    task.result()
+            async with anyio.create_task_group() as tasks:
+
+                async def send_until_closed() -> None:
+                    try:
+                        await send()
+                    except (TimeoutError, SlowClient):
+                        with suppress(WebSocketDisconnect, RuntimeError):
+                            await ws.close(code=1013)
+                    except WebSocketDisconnect:
+                        log.debug("HUD sender disconnected")
+                    finally:
+                        tasks.cancel_scope.cancel()
+
+                tasks.start_soon(send_until_closed)
+                try:
+                    await receive()
+                except WebSocketDisconnect:
+                    log.debug("HUD receiver disconnected")
+                finally:
+                    tasks.cancel_scope.cancel()
         finally:
             runtime.clients.discard(queue)
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
 
     return app
 
 
+def local_server(app: FastAPI, config: Config) -> uvicorn.Server:
+    return uvicorn.Server(
+        uvicorn.Config(
+            app, host=config.server.host, port=config.server.port, timeout_graceful_shutdown=5
+        )
+    )
+
+
 def main() -> None:
     config = load_config()
-    uvicorn.run(create_app(config), host=config.server.host, port=config.server.port)
+    local_server(create_app(config), config).run()
 
 
 if __name__ == "__main__":

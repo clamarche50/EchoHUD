@@ -95,6 +95,11 @@ fn main() {
                 )
                 .tooltip("EchoHUD")
                 .menu(&menu)
+                .on_tray_icon_event(|tray, event| {
+                    if matches!(event, tauri::tray::TrayIconEvent::Enter { .. }) {
+                        let _ = tray.app_handle().emit("tray-action", "prepare-listen");
+                    }
+                })
                 .on_menu_event(|app, event| {
                     let action = event.id().as_ref();
                     if action == "quit" {

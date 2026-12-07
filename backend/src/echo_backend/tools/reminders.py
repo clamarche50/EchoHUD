@@ -9,6 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from echo_backend.calendar_display import calendar_time
+from echo_backend.foreground import check_effect
 from echo_backend.tools.cards import Cards
 
 
@@ -16,6 +17,7 @@ class Reminders:
     def __init__(self, directory: Path, cards: Cards) -> None:
         self.path = directory / "reminders.db"
         self.cards = cards
+        self.presentations: dict[str, str] = {}
         directory.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db:
             db.execute(
@@ -28,6 +30,7 @@ class Reminders:
         if not title.strip() or due.tzinfo is None or due.timestamp() <= time():
             return "Choose a reminder title and a future local date and time with a timezone."
         with closing(sqlite3.connect(self.path)) as db, db:
+            check_effect()
             db.execute(
                 "INSERT INTO reminders VALUES (?,?,?)", (uuid4().hex, due.timestamp(), title)
             )
@@ -49,18 +52,19 @@ class Reminders:
         async def done(_: str) -> str:
             with closing(sqlite3.connect(self.path)) as db, db:
                 db.execute("DELETE FROM reminders WHERE id=?", (key,))
+            self.presentations.pop(key, None)
             return "Reminder completed."
 
         async def snooze(_: str) -> str:
             with closing(sqlite3.connect(self.path)) as db, db:
                 db.execute("UPDATE reminders SET due=? WHERE id=?", (time() + 600, key))
+            self.presentations.pop(key, None)
             return "Reminder snoozed for ten minutes."
 
-        self.cards.show(
+        self.presentations[key] = self.cards.show(
             "Reminder",
             f"{title}\n{calendar_time(datetime.fromtimestamp(due).astimezone())}",
             {"Done": done, "Snooze 10 min": snooze},
-            key=key,
             dismiss=False,
         )
 
@@ -72,10 +76,10 @@ class Reminders:
             ):
                 if len(self.cards.events) >= 60:
                     break
-                if key in self.cards.events:
+                if self.presentations.get(key) in self.cards.events:
                     continue
                 self.present(key, due, title)
-                new.append((key, title))
+                new.append((self.presentations[key], title))
         return new
 
     async def watch(self, announce: Callable[[str, str], Coroutine[Any, Any, None]]) -> None:

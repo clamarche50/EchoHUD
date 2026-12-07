@@ -52,6 +52,10 @@ def check_command(argv: list[str]) -> None:
 
 
 def call_risk(name: str, args: Mapping[str, object], confirm: bool) -> Risk:
+    if name == "open_chrome" and args.get("url", "") == "":
+        return Risk.SAFE
+    if name == "work_bookmark" and args.get("action") == "resume":
+        return Risk.CONFIRM
     if name in {"window_layout", "project_task"} and args.get("action") == "list":
         return Risk.SAFE
     if (

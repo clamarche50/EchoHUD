@@ -12,6 +12,8 @@
         <header>
           <strong>Echo<span>HUD</span></strong
           ><span id="state" role="status">Connecting</span>
+          <button id="floor" hidden title="Take the floor to speak">Listen</button>
+          <button id="silence" hidden title="Stop audio and hold remaining actions">Stop</button>
           <button id="minimize" aria-label="Minimize to tray" title="Minimize to tray" hidden>&minus;</button>
           <button id="settings" aria-label="Open settings" title="Settings">
             ⚙
@@ -33,6 +35,69 @@
       <section id="trace" hidden aria-label="Recent steps">
         <h2 id="transcript-heading">Response</h2>
         <p id="transcript" tabindex="0"></p>
+        <button id="cancel-task" hidden>Cancel task</button>
+        <form id="workspace" hidden aria-label="Tasks">
+          <label>Task <select id="active-task"></select></label>
+          <span id="source" hidden></span>
+          <input id="task-title" maxlength="100" placeholder="New task name" aria-label="New task name" required>
+          <button>Create task</button>
+          <p id="workspace-status" role="status"></p>
+        </form>
+        <details id="task-work" hidden>
+          <summary>Documents and routines</summary>
+          <form id="work-form">
+            <label>Action <select id="work-action">
+              <option value="select">Select local files</option><option value="review">Show task selection</option>
+              <option value="compare">Compare two documents</option><option value="checklist">Check requirements</option>
+              <option value="drafts">Draft concise and warmer versions</option>
+              <option value="pack">Preview a document pack</option><option value="resume">Recover an incomplete pack</option>
+              <option value="routine">Rehearse a saved routine</option><option value="forget_routine">Remove a saved routine</option><option value="watch">Watch selected files</option>
+              <option value="unwatch">Stop watches</option><option value="alias">Edit a resource alias</option>
+              <option value="vocabulary">Edit task speech vocabulary</option><option value="decision">Edit task decisions</option>
+              <option value="meeting">Meeting re-entry notes</option><option value="handoff">Export selected files</option>
+              <option value="history">Show action receipts</option><option value="diagnostics">Show local capabilities</option>
+            </select></label>
+            <label id="work-text-label"><span id="work-text-title">Full local file paths, one per line</span>
+              <textarea id="work-text" rows="3" maxlength="16400"></textarea></label>
+            <label id="work-number-label" hidden><span id="work-number-title">Hours</span>
+              <input type="number" id="work-number" min="0" max="168" value="24"></label>
+            <label id="work-announce-label" hidden><input type="checkbox" id="work-announce">
+              Announce watch updates when EchoHUD is idle</label>
+            <label id="work-routine-label" hidden>Saved routine <select id="work-routine">
+              <option>compare</option><option>checklist</option><option>pack</option></select></label>
+            <button id="work-submit">Use these files</button>
+            <p id="work-status" role="status"></p>
+          </form>
+        </details>
+        <details id="groceries" hidden>
+          <summary>Grocery deals</summary>
+          <form id="grocery-form">
+            <label>Shopping list <textarea id="grocery-items" rows="3" maxlength="1620"
+              placeholder="One item per line, up to 20" required></textarea></label>
+            <label>Search within 5 km of <input id="grocery-location" maxlength="160"
+              placeholder="Current location, city, postal area or coordinates"></label>
+            <button type="button" id="grocery-device" hidden>Use device location</button>
+            <button>Compare prices</button>
+            <p id="grocery-status" role="status"></p>
+          </form>
+        </details>
+        <details id="bookmarks" hidden>
+          <summary>Work bookmarks</summary>
+          <label>Saved bookmark <select id="bookmark-list"></select></label>
+          <button id="resume-bookmark" type="button">Resume</button>
+          <button id="edit-bookmark" type="button">Edit</button>
+          <button id="delete-bookmark" type="button">Delete</button>
+          <form id="bookmark-form">
+            <label>Name <input id="bookmark-name" required maxlength="100"></label>
+            <label>Next step <input id="bookmark-next" required maxlength="1000"></label>
+            <label>Decision notes <textarea id="bookmark-notes" maxlength="2000"></textarea></label>
+            <label>Selected resources, one per line <textarea id="bookmark-resources"
+              placeholder="Full file path, web address, project:name or layout:name"></textarea></label>
+            <button>Save bookmark and verify selected resources</button>
+            <button type="button" id="new-bookmark">Clear form</button>
+          </form>
+          <p id="bookmark-status" role="status"></p>
+        </details>
         <h2>Recent steps</h2>
         <ol></ol>
       </section>
@@ -57,6 +122,7 @@
         <button id="deny">Cancel</button> <button id="approve">Approve</button>
       </section>
       <div id="cards" aria-label="Task results"></div>
+      <div id="local-drafts" aria-label="Recovered edits"></div>
     </main>
     <dialog aria-labelledby="settings-title">
       <form id="preferences">

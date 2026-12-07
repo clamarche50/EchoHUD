@@ -96,6 +96,7 @@ async def test_confirmation_wait_is_silent_and_result_is_spoken(tmp_path, monkey
         ready.set()
         assert await gate.ask("open_google_maps", {"place": "Québec"})
         token("Map opened.")
+        kwargs["spoken"]("Map opened.")
         return "Map opened."
 
     async def speak(tokens, started):
@@ -311,43 +312,80 @@ async def test_clarification_resumes_checkpoint(tmp_path, monkeypatch, reply_by_
 
 
 @pytest.mark.parametrize(
-    ("phrase", "decision"),
-    [("TSP", None), ("stop doing that", None), ("Stop.", True), ("stop", False)],
+    ("phrase", "silent", "held"),
+    [
+        ("TSP", False, False),
+        ("stop doing that", False, False),
+        ("Stop.", True, True),
+        ("stop talking", True, False),
+        ("Ordinary, stop talking.", True, False),
+        ("Jarvis arrête de parler", True, False),
+        ("Don't stop talking", False, False),
+        ("Say stop talking", False, False),
+        ("Why stop talking?", False, False),
+        ("arrête", True, True),
+    ],
 )
-async def test_only_confirmed_stop_ends_playback(tmp_path, monkeypatch, phrase, decision):
+async def test_spoken_stop_retains_text_and_generation(tmp_path, monkeypatch, phrase, silent, held):
     from unittest.mock import AsyncMock
 
     import numpy as np
 
-    from echo_backend.protocol import AssistantState, ControlCommand, TranscriptEvent
+    from echo_backend.protocol import AssistantState, TranscriptEvent
 
     monkeypatch.setattr("echo_backend.main.DATA_DIR", tmp_path)
     rt = Runtime(Config())
-    turn = asyncio.create_task(asyncio.Event().wait())
-    rt.turn = turn
+    turn = rt.start_turn(asyncio.Event().wait)
     response = TranscriptEvent(role="assistant", text="TSP is the traveling salesman problem.")
     rt.publish(response)
     rt.transition(AssistantState.SPEAKING)
     pcm = np.zeros(512)
     monkeypatch.setattr(rt.transcriber, "transcribe", AsyncMock(return_value=phrase))
     try:
-        check = asyncio.create_task(rt.check_stop(pcm, turn))
-        await asyncio.sleep(0)
-        if decision is not None:
-            assert rt.stop_gate.pending
-            action_id = rt.stop_gate.pending.action_id
-            assert not rt.stop_gate.resolve("stale-id", True)
-            await rt.control(ControlCommand(action="trigger_listen"))
-            assert not turn.done() and rt.state == AssistantState.CONFIRMATION
-            await rt.control(
-                ControlCommand(
-                    action="confirm_action", payload={"action_id": action_id, "approved": decision}
-                )
-            )
-        await asyncio.wait_for(check, 1)
-        assert rt.state == (AssistantState.IDLE if decision else AssistantState.SPEAKING)
-        assert turn.cancelled() == bool(decision)
+        await asyncio.wait_for(rt.check_stop(pcm, turn), 1)
+        assert rt.owner.silent is silent and rt.owner.held.is_set() is held
+        assert rt.gate.pending is None and not turn.done()
         assert rt.last_transcript == response
     finally:
         turn.cancel()
         await asyncio.gather(turn, return_exceptions=True)
+
+async def test_next_playback_segment_survives_busy_recognizer(tmp_path, monkeypatch):
+    import numpy as np
+
+    from echo_backend.protocol import AssistantState, TranscriptEvent
+
+    monkeypatch.setattr("echo_backend.main.DATA_DIR", tmp_path)
+    runtime = Runtime(Config())
+    turn = runtime.start_turn(asyncio.Event().wait)
+    text = TranscriptEvent(role="assistant", text="Keep this answer visible.")
+    runtime.publish(text)
+    runtime.transition(AssistantState.SPEAKING)
+    word = np.zeros(512, dtype=np.float32)
+    command = np.ones(512, dtype=np.float32)
+    started, release = asyncio.Event(), asyncio.Event()
+    segments = []
+
+    async def recognize(pcm):
+        segments.append(pcm)
+        if pcm is word:
+            started.set()
+            await release.wait()
+            return "ordinary"
+        return "stop talking"
+
+    monkeypatch.setattr(runtime.transcriber, "transcribe", recognize)
+    runtime.pending_playback = (word, turn)
+    worker = asyncio.create_task(runtime.playback_commands())
+    try:
+        await asyncio.wait_for(started.wait(), 1)
+        runtime.pending_playback = (command, turn)
+        release.set()
+        await asyncio.wait_for(worker, 2)
+        assert [id(pcm) for pcm in segments] == [id(word), id(command)]
+        assert runtime.owner.silent and not runtime.owner.held.is_set() and not turn.done()
+        assert runtime.last_transcript == text
+    finally:
+        release.set()
+        turn.cancel()
+        await asyncio.gather(worker, turn, return_exceptions=True)

@@ -1,9 +1,7 @@
 import asyncio
 import os
-import sqlite3
 import subprocess
 import sys
-from contextlib import closing
 from datetime import date, datetime
 from functools import partial
 from pathlib import Path
@@ -12,7 +10,11 @@ from uuid import uuid4
 
 from platformdirs import user_desktop_path, user_documents_path, user_downloads_path
 
-from echo_backend.tools.cards import Cards, click
+from echo_backend.agent.references import DisplayedList, Resource
+from echo_backend.foreground import action_id, check_effect
+from echo_backend.tools.cards import Cards, Choice, click
+from echo_backend.tools.move_ledger import Move, MoveLedger
+from echo_backend.tools.move_workflow import advance
 
 Folder = Literal["Downloads", "Documents", "Desktop"]
 DOCUMENTS = {
@@ -44,6 +46,7 @@ def open_item(path: Path, reveal: bool = False) -> str:
         raise ValueError("The original file is unavailable.")
     if not reveal and not path.is_dir() and path.suffix.lower() not in DOCUMENTS:
         raise ValueError("Use Show in folder for this file type.")
+    check_effect()
     if reveal and sys.platform == "win32":
         subprocess.Popen(["explorer.exe", "/select,", str(path)])
     elif reveal and sys.platform == "darwin":
@@ -93,18 +96,22 @@ class FileTasks:
     def __init__(self, cards: Cards, directory: Path) -> None:
         self.cards = cards
         self.journal = directory / "file-moves.db"
+        self.ledger = MoveLedger(self.journal)
 
     async def find_files(
         self, name: str = "", folder: Folder = "Downloads", extension: str = "", day: str = ""
     ) -> str:
         """Find files by filename words, extension and optional local YYYY-MM-DD."""
         paths = await asyncio.to_thread(find, folder_path(folder), name, extension, day)
-        for p in paths:
+        resources: list[Resource] = []
+        revision = uuid4().hex
+        for rank, p in enumerate(paths, 1):
             buttons = {"Show in folder": click(partial(open_item, p, True))}
             if p.suffix.lower() in DOCUMENTS:
                 buttons = {"Open": click(partial(open_item, p)), **buttons}
-            self.cards.show(p.name, str(p), buttons)
-        return "\n".join(str(p) for p in paths) or "No files matched those clues."
+            key = self.cards.show(p.name, str(p), buttons, list_id=revision, position=rank)
+            resources.append(Resource(kind="file", title=p.name, target=str(p), card_id=key))
+        return DisplayedList(revision, resources)
 
     async def organize_files(
         self,
@@ -116,9 +123,13 @@ class FileTasks:
         if not pattern or any(c in pattern for c in "/\\:") or pattern in {".", ".."}:
             raise ValueError("Use a filename pattern without a directory.")
         root = folder_path(folder)
-        moves = []
+        batch = action_id.get() or uuid4().hex
+        previous = await asyncio.to_thread(self.ledger.rows, batch)
+        if previous and previous[0]["state"] != "preview":
+            return await self.file_outcomes(batch)
+        moves: list[Move] = []
         for src in sorted(root.iterdir()):
-            if not src.match(pattern) or src.is_symlink() or not src.is_file():
+            if not src.match(pattern) or src.resolve() != src or not src.is_file():
                 continue
             st = src.stat()
             sub = (
@@ -128,65 +139,28 @@ class FileTasks:
             )
             dst = root / sub / src.name
             if not dst.exists() and dst.resolve() == dst:
-                moves.append((str(src), str(dst), str(st.st_ino), st.st_size, st.st_mtime_ns))
+                if len(moves) >= 100:
+                    raise ValueError("Narrow the pattern to at most 100 files.")
+                moves.append(await asyncio.to_thread(Move.inspect, src, dst))
         if not moves:
             return "No matching files can be moved."
-        batch = uuid4().hex
+        digest = await asyncio.to_thread(self.ledger.prepare, batch, moves)
+
+        await asyncio.to_thread(advance, self.ledger, batch, digest, approve=False)
 
         async def apply(_: str) -> str:
-            with closing(sqlite3.connect(self.journal)) as db, db:
-                db.execute(
-                    "CREATE TABLE IF NOT EXISTS moves "
-                    "(batch TEXT, src TEXT, dst TEXT, ino TEXT, size INTEGER, stamp INTEGER)"
-                )
-                db.executemany(
-                    "INSERT INTO moves VALUES (?,?,?,?,?,?)", [(batch, *row) for row in moves]
-                )
-            count = await asyncio.to_thread(self.transfer, batch, False)
+            count = await asyncio.to_thread(advance, self.ledger, batch, digest, approve=True)
             if count:
                 self.offer_undo(batch)
-            return f"Moved {count} of {len(moves)} files."
+            return f"Moved {count} of {len(moves)} files. Receipt {batch}."
 
-        body = "\n".join(f"{Path(s).name} → {Path(d).relative_to(root)}" for s, d, *_ in moves)
+        body = "\n".join(f"{Path(m.src).name} → {Path(m.dst).relative_to(root)}" for m in moves)
         self.cards.show(f"Move {len(moves)} files in {folder}?", body, {"Approve moves": apply})
         return "Review the exact file moves in the HUD and approve or cancel."
 
-    def transfer(self, batch: str, undo: bool) -> int:
-        count = 0
-        with closing(sqlite3.connect(self.journal)) as db, db:
-            db.execute("BEGIN IMMEDIATE")
-            for row, src, dst, ino, size, stamp in db.execute(
-                "SELECT rowid,src,dst,ino,size,stamp FROM moves WHERE batch=?",
-                (batch,),
-            ).fetchall():
-                a, b = (Path(dst), Path(src)) if undo else (Path(src), Path(dst))
-                try:
-                    if a.resolve() != a or b.resolve() != b:
-                        raise OSError("Path changed")
-                    stat = a.stat()
-                    if (str(stat.st_ino), stat.st_size, stat.st_mtime_ns) != (ino, size, stamp):
-                        raise OSError("File changed")
-                    b.parent.mkdir(exist_ok=True)
-                    # Recover an interrupted link/unlink pair without overwriting another file.
-                    if not (undo and b.exists() and a.samefile(b)):
-                        os.link(a, b)
-                    try:
-                        a.unlink()
-                    except OSError:
-                        if not undo and a.exists() and a.samefile(b):
-                            b.unlink()
-                        raise
-                    count += 1
-                    if undo:
-                        db.execute("DELETE FROM moves WHERE rowid=?", (row,))
-                except OSError:
-                    if not undo:
-                        db.execute("DELETE FROM moves WHERE rowid=?", (row,))
-        return count
-
     def offer_undo(self, batch: str) -> None:
         async def undo(_: str) -> str:
-            count = await asyncio.to_thread(self.transfer, batch, True)
+            count = await asyncio.to_thread(self.ledger.transfer, batch, True)
             return f"Restored {count} files to their original locations."
 
         self.cards.show(
@@ -195,12 +169,78 @@ class FileTasks:
             {"Undo": undo},
         )
 
-    async def undo_file_organization(self) -> str:
-        """Offer undo for the last saved file organization batch, including after restart."""
-        if self.journal.exists():
-            with closing(sqlite3.connect(self.journal)) as db:
-                row = db.execute("SELECT batch FROM moves ORDER BY rowid DESC LIMIT 1").fetchone()
-            if row:
-                self.offer_undo(row[0])
+    async def file_outcomes(self, batch: str = "") -> str:
+        """Review file move receipts, resume an interrupted move or undo one unchanged file."""
+        batches = await asyncio.to_thread(self.ledger.batches)
+        if not batch:
+            if not batches:
+                return "No approved file moves for this task."
+            if len(batches) > 1:
+                choices: dict[str, Choice] = {}
+                for index, receipt in enumerate(batches, 1):
+
+                    async def inspect(_: str, key: str = receipt) -> str:
+                        return await self.file_outcomes(key)
+
+                    choices[f"Inspect {index}"] = inspect
+                self.cards.show(
+                    "File move history",
+                    "\n".join(f"{i}. {key}" for i, key in enumerate(batches, 1)),
+                    choices,
+                )
+                return "Choose a file move receipt in the HUD."
+            batch = batches[0]
+        rows = await asyncio.to_thread(self.ledger.reconcile, batch)
+        if not rows:
+            return "No such receipt for this task."
+        lines = [f"{row['state']}: {row['src']} → {row['dst']}" for row in rows]
+        actions = {}
+        for row in rows:
+            state = row["state"]
+            if state in {"ready", "moving", "restoring", "moved"}:
+                undo = state in {"restoring", "moved"}
+                key = row["rowid"]
+
+                def apply(reverse: bool = undo, index: int = key) -> str:
+                    count = self.ledger.transfer(batch, reverse, index)
+                    return "Verified file receipt." if count else "File changed or outcome unknown."
+
+                label = ("Undo " if undo else "Resume ") + Path(row["src"]).name
+                actions[label] = click(apply)
+        self.cards.show("File outcomes", "\n".join(lines), actions)
+        return f"Receipt {batch}. " + "\n".join(lines)
+
+    async def undo_file_organization(self, filename: str = "", receipt: str = "") -> str:
+        """Preview undo of a named original file or the last file organization batch."""
+        if filename or receipt:
+            candidates = []
+            for batch in await asyncio.to_thread(self.ledger.batches):
+                if receipt and batch != receipt:
+                    continue
+                for row in await asyncio.to_thread(self.ledger.reconcile, batch):
+                    if row["state"] in {"moved", "restoring"} and (
+                        not filename or Path(row["src"]).name.casefold() == filename.casefold()
+                    ):
+                        candidates.append((batch, row))
+            if not candidates:
+                return "No matching unchanged move in this task."
+            if len(candidates) > 1:
+                return "Choose the exact move in file outcomes: " + ", ".join(
+                    sorted({batch for batch, _ in candidates})
+                )
+            batch, row = candidates[0]
+
+            def restore() -> str:
+                count = self.ledger.transfer(batch, True, row["rowid"])
+                return "Restored the selected file." if count else "The file changed. Review again."
+
+            self.cards.show(
+                "Undo one file move", f"{row['dst']} → {row['src']}", {"Undo": click(restore)}
+            )
+            return "Review the original filename and approve Undo in the HUD."
+        for batch in await asyncio.to_thread(self.ledger.batches):
+            rows = await asyncio.to_thread(self.ledger.reconcile, batch)
+            if any(row["state"] in {"moved", "restoring"} for row in rows):
+                self.offer_undo(batch)
                 return "Choose Undo in the HUD."
         return "No saved file moves to undo."

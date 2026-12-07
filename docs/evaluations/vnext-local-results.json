@@ -1,0 +1,1035 @@
+{
+  "dataset_sha256": "2d5d9bfd3d12b46ed9e434acbed327d0903d4a3b51515dcff210b6a3766e815e",
+  "runs": [
+    {
+      "id": "c563d40d-67f1-4649-ac4f-00d27ba85bbf",
+      "graph": "bc2ffd331e9f40c5d5d76e996d42cddd5a560250c72acd457de543673cc0663e",
+      "checkout": "bbdd25ae87a8b78330ec8a3b5185640a4826c3640e0e488f25afe943bb126396",
+      "phase": "baseline",
+      "passes": 72
+    },
+    {
+      "id": "2cf3aa2b-da30-47a4-a7a7-035979674a1a",
+      "graph": "96971050b0e5b8f7674277463d3d13fab1d587732db4f888b590d47d127add54",
+      "checkout": "635be007497354225f3b39d19fac831ff82267b1997d5617ddca0812afabf083",
+      "phase": "routing",
+      "passes": 95
+    },
+    {
+      "id": "72a0f038-a67c-4b4b-b81f-6286f2669a43",
+      "graph": "a3659aeb34bf9a8da70fdca9360cca71a859f70452a8a9a1efe9c049a1a5f490",
+      "checkout": "28419c88e8a6b2c49f0d7f057f1774de0d43d2a5ee23269d06449fbf75690014",
+      "phase": "dictation",
+      "passes": 98
+    },
+    {
+      "id": "19615353-7437-4ee4-8e42-493eeda567d5",
+      "graph": "c45323679aae2bcb6d52bebfc1f2b940bf3cf1cb565098f90efbe3122a3bd2cc",
+      "checkout": "5587e16aaeaaf54f0f1295bc621afc863ed1d9de30e9ae63da2d5707a5c8910a",
+      "phase": "candidate",
+      "passes": 100
+    }
+  ],
+  "cases": [
+    {
+      "id": "cpu-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-5",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-7",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-8",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cpu-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-1",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-2",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-4",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-5",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-7",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-8",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "timer-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-5",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-7",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-8",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "invoice-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "check-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-4",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-5",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-7",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-8",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "check-10",
+      "language": "mixed",
+      "pass": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-1",
+      "language": "en",
+      "pass": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "denial-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-5",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-7",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-8",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "denial-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-1",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-2",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-3",
+      "language": "en",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-5",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-6",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-7",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-8",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-9",
+      "language": "mixed",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "rewrite-10",
+      "language": "mixed",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-5",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-7",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-8",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "organize-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-3",
+      "language": "en",
+      "pass": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-5",
+      "language": "fr",
+      "pass": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-7",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-8",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "note-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-5",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-7",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-8",
+      "language": "fr",
+      "pass": [
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "papers-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-1",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-2",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-3",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-4",
+      "language": "en",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-5",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-6",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-7",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-8",
+      "language": "fr",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-9",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "clipboard-10",
+      "language": "mixed",
+      "pass": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ]
+}

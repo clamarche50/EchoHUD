@@ -25,6 +25,7 @@ class Editor:
     window: int
     control: int
     pid: int
+    span: tuple[int, int]
 
     def validate(self) -> None:
         if (
@@ -34,6 +35,8 @@ class Editor:
             or win32gui.GetWindowLong(self.control, -16) & 0x20  # ES_PASSWORD
         ):
             raise ValueError("The original editor is unavailable.")
+        if selection_span(self.control) != self.span:
+            raise ValueError("The selection changed. Select the text again and repeat the request.")
 
     def replace(self, text: str) -> None:
         self.validate()
@@ -54,6 +57,23 @@ class Editor:
             raise ValueError("The original editor did not accept the replacement.")
 
 
+def selection_span(control: int) -> tuple[int, int]:
+    # EM_GETSEL returns offsets without reading editor text or touching the clipboard.
+    start, end = wintypes.DWORD(), wintypes.DWORD()
+    result = ctypes.c_size_t()
+    if not ctypes.windll.user32.SendMessageTimeoutW(
+        wintypes.HWND(control),
+        0xB0,
+        ctypes.byref(start),
+        ctypes.byref(end),
+        2,
+        150,
+        ctypes.byref(result),
+    ):
+        raise ValueError("The original selection could not be verified.")
+    return start.value, end.value
+
+
 def focused_editor(window: int) -> Editor | None:
     thread, pid = win32process.GetWindowThreadProcessId(window)
     info = ThreadInfo()
@@ -63,6 +83,11 @@ def focused_editor(window: int) -> Editor | None:
     name = win32gui.GetClassName(info.focus).casefold()
     if name != "edit" and not name.startswith("richedit"):
         return None
-    editor = Editor(window, info.focus, pid)
+    if win32gui.GetWindowLong(info.focus, -16) & 0x20:
+        return None
+    span = selection_span(info.focus)
+    if span[0] >= span[1]:
+        return None
+    editor = Editor(window, info.focus, pid, span)
     editor.validate()
     return editor

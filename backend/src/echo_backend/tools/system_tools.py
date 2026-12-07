@@ -2,6 +2,7 @@ import asyncio
 import re
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
+from contextvars import copy_context
 from datetime import timedelta
 from pathlib import Path
 from time import time
@@ -9,6 +10,8 @@ from typing import Literal
 
 import psutil
 import pyperclip
+
+from echo_backend.foreground import check_effect, foreground
 
 
 def read_clipboard() -> str:
@@ -18,6 +21,7 @@ def read_clipboard() -> str:
 
 def write_clipboard(text: str) -> str:
     """Replace the desktop clipboard with text."""
+    check_effect()
     pyperclip.copy(text)
     return "Clipboard updated."
 
@@ -60,11 +64,14 @@ def requested_stats(prompt: str) -> StatSection | None:
         "hey jarvis echohud what s is are how much of the a my this your on in at for to me i "
         "you can could please tell show give get check read report current currently right now "
         "computer pc laptop machine system systems all overall total live usage use utilization "
-        "used using load percent percentage stats statistics metrics performance resources and %"
+        "used using load percent percentage stats statistics metrics performance resources and % "
+        "quel quelle est le la les mon ma du de d l pourcentage utilisation taux actuel actuelle "
+        "charge en ce moment lis travaille à combien pour cent utilisé sur donne moi busy"
     )
     sections: dict[str, StatSection] = {
         "cpu": "cpu",
         "processor": "cpu",
+        "processeur": "cpu",
         "gpu": "gpu",
         "vram": "gpu",
         "graphics": "gpu",
@@ -170,7 +177,10 @@ class Timers:
             await asyncio.sleep(seconds)
             await self.alert(f"Timer finished. {label}")
 
-        task = asyncio.create_task(ring())
+        check_effect()
+        background = copy_context()
+        background.run(foreground.set, None)
+        task = asyncio.create_task(ring(), context=background)
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
         return f"Timer set for {seconds} seconds."

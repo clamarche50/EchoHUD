@@ -36,6 +36,7 @@ speech:
   stt_language: null       # Detect each utterance, or use "fr" for French and "en" for English
   stt_compute_type: "auto" # auto | float16 | int8
   tts_voice: "af_heart"
+  tts_french_voice: "ff_siwis"
   tts_speed: 1.05
 
 agent:

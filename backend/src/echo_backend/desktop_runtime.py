@@ -17,7 +17,6 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
-import uvicorn
 from filelock import FileLock
 
 from echo_backend.config import CACHE_DIR, Config, load_config
@@ -113,8 +112,10 @@ def reachable(client: httpx.Client, base: str) -> bool:
 
 
 def prepare(config: Config, owned: list[subprocess.Popen[bytes]]) -> None:
-    base = config.agent.ollama_base_url.rstrip("/")
-    with httpx.Client(timeout=60) as client:
+    from echo_backend.agent.models import endpoint
+
+    base = endpoint(config.agent)
+    with httpx.Client(timeout=60, trust_env=False) as client:
         if not reachable(client, base):
             host = urlsplit(base)
             if host.hostname not in ("localhost", "127.0.0.1") or host.scheme != "http":
@@ -206,14 +207,10 @@ def main() -> None:
         config = load_config()
         progress("Checking local models and runtime")
         prepare(config, owned)
-        from echo_backend.main import create_app
+        from echo_backend.main import create_app, local_server
 
         progress("Starting the voice backend")
-        asyncio.run(
-            uvicorn.Server(
-                uvicorn.Config(create_app(config), host=config.server.host, port=config.server.port)
-            ).serve()
-        )
+        asyncio.run(local_server(create_app(config), config).serve())
     except KeyboardInterrupt:
         if not shutdown.is_set():
             raise

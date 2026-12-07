@@ -43,6 +43,7 @@ class Speech(Section):
     stt_language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
     stt_compute_type: Literal["auto", "float16", "int8"] = "auto"
     tts_voice: str = "af_heart"
+    tts_french_voice: str = "ff_siwis"
     tts_speed: float = Field(default=1.05, ge=0.5, le=2)
 
 
@@ -66,6 +67,7 @@ def save_recognizer(mode: str) -> None:
 class Agent(Section):
     adaptive_thinking: bool = True
     ollama_base_url: str = "http://127.0.0.1:11434"
+    allow_remote_inference: bool = False
     llm_model: str = Field(default="qwen3.5:9b", min_length=1)
     temperature: float = Field(default=0.3, ge=0, le=2)
     system_prompt: str = "You are EchoHUD, a local voice assistant. Keep spoken responses brief."

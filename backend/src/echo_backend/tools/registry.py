@@ -16,8 +16,12 @@ from echo_backend.tools import calendar_tools, dev_tools, system_tools
 from echo_backend.tools.arxiv import arxiv_paper_details
 from echo_backend.tools.browser import open_chrome
 from echo_backend.tools.desktop import media_control, window_control
+from echo_backend.tools.file_tasks import DOCUMENTS
+from echo_backend.tools.groceries import GroceryRequest, grocery_deals
+from echo_backend.tools.groceries import preview as grocery_preview
 from echo_backend.tools.policy import Risk, call_risk
 from echo_backend.tools.weather import weather_forecast
+from echo_backend.tools.web_lookup import web_search
 from echo_backend.tools.workbench import Workbench
 
 
@@ -32,17 +36,30 @@ class Entry:
 
 
 ALIASES = {
+    "web_search": "internet web lookup online information sources actualités sur le web",
+    "grocery_deals": "grocery groceries deals coupons flyers cheapest prices supermarkets beer "
+    "shopping list épicerie épiceries rabais aubaines circulaires bière lait spéciaux",
+    "find_files": "filename folder documents desktop downloads dossier bureau trouve recherche "
+    "fichier fichiers facture téléchargement téléchargements "
+    + " ".join(sorted(ext.lstrip(".") for ext in DOCUMENTS)),
     "calendar_create": "book schedule appointment meeting teams meet",
     "calendar_list": "agenda upcoming appointments schedule",
-    "read_clipboard": "paste copied clipboard summarize",
+    "read_clipboard": "paste copied clipboard summarize résume presse papiers",
     "write_clipboard": "copy clipboard",
-    "arxiv_search": "papers research publications",
+    "arxiv_search": "papers research publications articles arxiv optique recherche",
+    "selected_text": "sélectionné sélectionnée sélection surligné reformule réécris "
+    "raccourcis concise highlighted selected rewrite shorten condense",
+    "set_timer": "minuteur minuterie décompte countdown seconds secondes minutes",
     "window_control": "close minimize focus window",
     "media_control": "mute volume music playback pause skip louder quieter",
-    "run_dev_command": "tests pytest lint build script check project",
+    "run_dev_command": (
+        "tests pytest lint build script check checks project projet commande "
+        "configurée vérifications vérification exécuté enregistrée configured saved registered"
+    ),
     "git_diff_review": "review changes patch staged commit message",
     "search_codebase": "architecture repo implementation function class definition",
     "show_result": "code snippet diff table markdown detailed",
+    "work_bookmark": "bookmark resume where left off reprendre travail signet reprendre tâche",
     "system_stats": "cpu gpu ram processor utilization percentage storage battery uptime pc stats",
     "open_google_maps": (
         "maps pin place address navigate directions route driving walking phone "
@@ -133,7 +150,13 @@ async def build_registry(
         return "\n".join(rows)
 
     register(StructuredTool.from_function(coroutine=system_stats), False)
+    register(
+        StructuredTool.from_function(coroutine=grocery_deals, args_schema=GroceryRequest),
+        True,
+        grocery_preview,
+    )
     asynchronous: list[tuple[Callable[..., Awaitable[str]], bool]] = [
+        (web_search, True),
         (weather_forecast, True),
         (timers.set_timer, False),
         (dev_tools.git_inspect, False),
@@ -148,7 +171,6 @@ async def build_registry(
             (media_control, False),
             (window_control, True),
             (workbench.desktop.launch_app, True),
-            (workbench.desktop.show_result, False),
         ]
         for function, confirm in desktop_controls:
             register(StructuredTool.from_function(function), confirm)
@@ -156,6 +178,11 @@ async def build_registry(
             StructuredTool.from_function(coroutine=workbench.projects.run_dev_command),
             True,
             workbench.projects.command_preview,
+        )
+        register(
+            StructuredTool.from_function(coroutine=workbench.projects.project_job),
+            True,
+            workbench.projects.job_preview,
         )
         register(StructuredTool.from_function(workbench.desktop.window_layout), True)
         register(
@@ -171,6 +198,7 @@ async def build_registry(
         asynchronous.extend(
             [
                 (workbench.desktop.capture_screen_context, False),
+                (workbench.desktop.show_result, False),
                 (workbench.desktop.open_google_maps, True),
                 (workbench.projects.search_codebase, False),
                 (workbench.projects.git_status_summary, False),
@@ -179,6 +207,8 @@ async def build_registry(
                 (workbench.files.find_files, False),
                 (workbench.files.organize_files, False),
                 (workbench.files.undo_file_organization, False),
+                (workbench.files.file_outcomes, False),
+                (workbench.documents.selected_work, True),
                 (workbench.reminders.set_reminder, True),
                 (workbench.reminders.list_reminders, False),
                 (workbench.meetings.prepare_meeting, True),
