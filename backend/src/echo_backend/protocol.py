@@ -6,6 +6,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from echo_backend.config import DEFAULT_LLM_MODEL
+
 
 class AssistantState(StrEnum):
     IDLE = "IDLE"
@@ -25,7 +27,7 @@ class StateEvent(BaseModel):
     muted: bool = False
     recognizer: str = "multilingual"
     wake_threshold: float = 0.5
-    llm_model: str = "qwen3.5:9b"
+    llm_model: str = DEFAULT_LLM_MODEL
 
 
 class ActivityStep(BaseModel):

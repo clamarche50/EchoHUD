@@ -54,7 +54,7 @@
 
 ## Milestone 5: Cross-Platform Packaging, Installers & Open-Source Polish
 - [x] **Deliverables:**
-  1. Complete `scripts/install.ps1` (Windows) and `scripts/install.sh` (Linux/macOS) to verify `uv`, `node`, and `ollama`, pull default LLM (`qwen3.5:9b`), copy `config.example.yaml`, and install dependencies.
+  1. Complete `scripts/install.ps1` (Windows) and `scripts/install.sh` (Linux/macOS) to verify `uv`, `node`, and `ollama`, pull default LLM (`qwen3.5:2b`), copy `config.example.yaml`, and install dependencies.
   2. Write comprehensive `README.md` with architecture diagram, hardware requirements, quickstart commands, custom `.onnx` wake-word guide, and MCP server configuration examples.
   3. Add `.github/workflows/ci.yml` running `ruff`, `mypy`, `pytest`, and frontend `npm run build` across `ubuntu-latest`, `windows-latest`, and `macos-latest`.
 - [x] **Acceptance Criteria:**

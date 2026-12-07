@@ -29,7 +29,7 @@ The backend owns audio, model inference, SQLite conversation checkpoints, and th
 
 ## Requirements
 
-- A 64-bit Windows or Linux computer, or an Apple Silicon Mac running macOS 14 or later, with a microphone, and an output device. Budget about 16 GB of RAM and 15 GB of free disk for a CPU installation with the default 9B model. Native build caches and the CUDA libraries in the NVIDIA profile can require additional space. Smaller Ollama models reduce memory demand.
+- A 64-bit Windows or Linux computer, or an Apple Silicon Mac running macOS 14 or later, with a microphone, and an output device. Budget about 16 GB of RAM and 15 GB of free disk for a CPU installation as a conservative setup budget with the default Qwen3.5 2B model. Native build caches and the CUDA libraries in the NVIDIA profile can require additional space. Smaller Ollama models reduce memory demand.
 - Use a desktop account with internet access for installation. Windows uses WinGet (App Installer). On macOS, accept the Xcode Command Line Tools dialog if prompted. Linux system packages are installed through apt, dnf, or pacman and may request sudo.
 
 ## Desktop installer
@@ -40,7 +40,7 @@ Desktop builds come from the **Desktop installers** workflow artifacts. Publishe
 
 ## Terminal installation and startup
 
-From the repository root, run the installer for your OS. It sets up the native build and audio dependencies, uv, Python 3.12, stable Rust with Cargo, Ollama, and Node.js 24 with npm. If your existing Node installation uses another major version, EchoHUD keeps its own copy under `.tools/`. Setup starts Ollama when needed, pulls `qwen3.5:9b`, and preserves your existing EchoHUD configuration.
+From the repository root, run the installer for your OS. It sets up the native build and audio dependencies, uv, Python 3.12, stable Rust with Cargo, Ollama, and Node.js 24 with npm. If your existing Node installation uses another major version, EchoHUD keeps its own copy under `.tools/`. Setup starts Ollama when needed, pulls `qwen3.5:2b`, and preserves your existing EchoHUD configuration.
 
 **Windows PowerShell**
 

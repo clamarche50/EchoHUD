@@ -16,6 +16,8 @@ from uuid import uuid4
 import httpx
 from langsmith import Client, get_current_run_tree, tracing_context
 
+from echo_backend.config import DEFAULT_LLM_MODEL
+
 from .dataset import RELEASE_SHA, RESERVED_SHA, SHA, WORKSPACE, frozen, release_sequences, sync
 from .evaluators import feedback, scores
 from .target import episode, safe
@@ -48,7 +50,7 @@ def provenance(mode):
     if mode != "deterministic":
         with httpx.Client(base_url="http://127.0.0.1:11434", timeout=5, trust_env=False) as ollama:
             models = ollama.get("/api/tags").raise_for_status().json()["models"]
-            model = next(m for m in models if m["name"] == "qwen3.5:9b")
+            model = next(m for m in models if m["name"] == DEFAULT_LLM_MODEL)
             loaded = ollama.get("/api/ps").raise_for_status().json()["models"]
             model_info = {
                 "digest": model["digest"],
@@ -70,7 +72,7 @@ def provenance(mode):
         "versions": {
             k: version(k) for k in ["langsmith", "langgraph", "langchain-core", "langchain-ollama"]
         },
-        "model": "qwen3.5:9b",
+        "model": DEFAULT_LLM_MODEL,
         "temperature": 0.3,
         "adaptive_thinking": True,
         "repetitions": 1,

@@ -207,7 +207,13 @@ def main() -> None:
             time.sleep(1)
         else:
             raise RuntimeError(f"Ollama did not start. See {config / 'ollama.log'}")
-    subprocess.run(["ollama", "pull", "qwen3.5:9b"], check=True)
+    model = subprocess.check_output(
+        ["uv", "run", "--no-sync", "python", "-c",
+         "from echo_backend.config import load_config; print(load_config().agent.llm_model)"],
+        cwd=ROOT / "backend",
+        text=True,
+    ).strip()
+    subprocess.run(["ollama", "pull", model], check=True)
     print(f"EchoHUD is ready. Configuration: {config}")
 
 

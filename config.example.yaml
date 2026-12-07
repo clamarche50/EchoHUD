@@ -42,7 +42,7 @@ speech:
 agent:
   adaptive_thinking: true
   ollama_base_url: "http://127.0.0.1:11434"
-  llm_model: "qwen3.5:9b"
+  llm_model: "qwen3.5:2b"
   temperature: 0.3
   system_prompt: >
     You are EchoHUD, a concise, sharp local desktop voice assistant.

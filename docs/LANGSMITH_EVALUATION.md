@@ -8,7 +8,7 @@ uv run --no-sync python -m tests.evaluation.run --mode ollama --case clipboard-e
 uv run --no-sync python -m tests.evaluation.run --mode experiment --label candidate
 ```
 
-Omit `--case` for the full suite. Set `--output` to choose the local report directory. Reports are UTF-8 JSON under the run ID. The two local modes load the checked-in manifest with tracing disabled and do not construct a LangSmith client. Real-model modes expect `qwen3.5:9b` at the local default Ollama endpoint. The hosted mode uses the SDK with the existing CLI profile, selecting `default` when no profile is specified. It verifies the US endpoint, pins the Workspace 1 ID and checks the private dataset's description and stable example IDs before reuse.
+Omit `--case` for the full suite. Set `--output` to choose the local report directory. Reports are UTF-8 JSON under the run ID. The two local modes load the checked-in manifest with tracing disabled and do not construct a LangSmith client. Real-model modes expect `qwen3.5:2b` at the local default Ollama endpoint. The hosted mode uses the SDK with the existing CLI profile, selecting `default` when no profile is specified. It verifies the US endpoint, pins the Workspace 1 ID and checks the private dataset's description and stable example IDs before reuse.
 
 ## What runs
 

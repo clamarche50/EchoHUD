@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 CONFIG_DIR = user_config_path("echohud", appauthor=False)
+DEFAULT_LLM_MODEL = "qwen3.5:2b"
 CACHE_DIR = user_cache_path("echohud", appauthor=False)
 DATA_DIR = user_data_path("echohud", appauthor=False)
 
@@ -68,7 +69,7 @@ class Agent(Section):
     adaptive_thinking: bool = True
     ollama_base_url: str = "http://127.0.0.1:11434"
     allow_remote_inference: bool = False
-    llm_model: str = Field(default="qwen3.5:9b", min_length=1)
+    llm_model: str = Field(default=DEFAULT_LLM_MODEL, min_length=1)
     temperature: float = Field(default=0.3, ge=0, le=2)
     system_prompt: str = "You are EchoHUD, a local voice assistant. Keep spoken responses brief."
     confirm_destructive_tools: Literal[True] = True
