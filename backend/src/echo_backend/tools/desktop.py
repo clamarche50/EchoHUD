@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from contextlib import closing, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -71,8 +72,11 @@ def image_url(image: "Image.Image") -> str:
     return "data:image/png;base64," + base64.b64encode(stream.getvalue()).decode("ascii")
 
 
+WindowHandle = int | tuple[str, str]
+
+
 def screen_image(
-    monitor: Literal["active", "primary", "window"], expected_window: int | None
+    monitor: Literal["active", "primary", "window"], expected_window: WindowHandle | None
 ) -> str:
     from mss import MSS
     from PIL import Image
@@ -140,11 +144,17 @@ def media_control(
     return "Media control sent."
 
 
-def window_control(action: Literal["focus", "minimize", "close"], title: str) -> str:
-    """Focus, minimize or close one window identified by its title or application."""
+def _desktop_windows() -> list[Any]:
     import pywinctl
 
-    candidates = [w for w in pywinctl.getAllWindows() if w.title and w.title != "EchoHUD"]
+    # The X11 backend exposes the same zero-argument API without annotations.
+    enumerate_windows: Callable[[], list[Any]] = pywinctl.getAllWindows
+    return [w for w in enumerate_windows() if w.title and w.title != "EchoHUD"]
+
+
+def window_control(action: Literal["focus", "minimize", "close"], title: str) -> str:
+    """Focus, minimize or close one window identified by its title or application."""
+    candidates = _desktop_windows()
     window = match_window(title, candidates)
     check_effect()
     if action == "focus":
@@ -160,13 +170,7 @@ def window_control(action: Literal["focus", "minimize", "close"], title: str) ->
 
 
 def windows() -> list[Any]:
-    import pywinctl
-
-    return [
-        w
-        for w in pywinctl.getAllWindows()
-        if w.title and w.title != "EchoHUD" and w.visible and not w.isMinimized
-    ]
+    return [w for w in _desktop_windows() if w.visible and not w.isMinimized]
 
 
 def match_window(query: str, candidates: list[Any]) -> Any:
@@ -209,6 +213,8 @@ def focus(window: Any) -> None:
 
 
 def selection(editor: "Editor") -> str:
+    if sys.platform != "win32":
+        raise ValueError("Native editor selection requires Windows.")
     check_effect()
     editor.validate()
     # Address the pinned control. UI Automation is accessed only after content approval.
@@ -233,7 +239,7 @@ def selection(editor: "Editor") -> str:
         args,
         capture_output=True,
         timeout=8,
-        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+        creationflags=subprocess.CREATE_NO_WINDOW,
     )
     value = process.stdout.decode("utf-8", errors="replace")
     if process.returncode or not value.strip():
@@ -245,7 +251,7 @@ def selection(editor: "Editor") -> str:
 
 @dataclass(frozen=True)
 class InvocationSource:
-    window: int | None = None
+    window: WindowHandle | None = None
     label: str = ""
     editor: "Editor | None" = None
 
@@ -254,7 +260,7 @@ class Desktop:
     def __init__(self, config: Config, cards: Cards, data: Path) -> None:
         self.config, self.cards, self.data = config, cards, data
         self.editor: Editor | None = None
-        self.source_window: int | None = None
+        self.source_window: WindowHandle | None = None
         self.source_label = ""
 
     async def open_google_maps(

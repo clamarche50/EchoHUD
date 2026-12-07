@@ -158,7 +158,8 @@ def active_window_title() -> str:
     try:
         import pywinctl
 
-        return str(pywinctl.getActiveWindowTitle() or "No focused window")
+        window = pywinctl.getActiveWindow()
+        return str(window.title if window and window.title else "No focused window")
     except (ImportError, KeyError, OSError, RuntimeError):
         return "Active window information is unavailable in this desktop session."
 

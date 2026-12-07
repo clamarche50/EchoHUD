@@ -122,11 +122,14 @@ def prepare(config: Config, owned: list[subprocess.Popen[bytes]]) -> None:
                 raise ValueError("The configured Ollama service is unavailable.")
             binary = shutil.which("ollama") or str(runtime_binary())
             env = {**os.environ, "OLLAMA_HOST": host.netloc}
+            creationflags = 0
+            if sys.platform == "win32":
+                creationflags = subprocess.CREATE_NO_WINDOW
             owned.append(
                 subprocess.Popen(
                     [binary, "serve"],
                     env=env,
-                    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+                    creationflags=creationflags,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,

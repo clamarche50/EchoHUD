@@ -68,7 +68,7 @@ async def capture(
         start_new_session=os.name != "nt",
         creationflags=0x4 if job is not None else 0,  # CREATE_SUSPENDED until contained
     )
-    if job is not None:
+    if sys.platform == "win32":
         import win32api
         import win32con
 
@@ -88,7 +88,7 @@ async def capture(
             job.Close()
             await proc.wait()
             raise
-    elif sys.platform != "win32":
+    else:
         with suppress(psutil.NoSuchProcess):
             process_started(proc.pid)
     assert proc.stdout is not None
@@ -515,7 +515,7 @@ class Projects:
                 if sys.platform == "darwin"
                 else ["x-terminal-emulator"]
             )
-            if os.name == "nt":
+            if sys.platform == "win32":
                 check_effect()
                 subprocess.Popen(terminal, cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE)
             else:

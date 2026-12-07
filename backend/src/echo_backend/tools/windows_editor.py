@@ -1,11 +1,18 @@
 """Address a focused native Windows editor even after the HUD takes focus."""
 
 import ctypes
+import sys
 from ctypes import wintypes
 from dataclasses import dataclass
 
 import win32gui
 import win32process
+
+
+def _user32() -> ctypes.CDLL:
+    if sys.platform != "win32":
+        raise OSError("Native editor access requires Windows.")
+    return ctypes.windll.user32
 
 
 class ThreadInfo(ctypes.Structure):
@@ -45,7 +52,7 @@ class Editor:
         buffer = ctypes.create_unicode_buffer(text.replace("\r\n", "\n").replace("\n", "\r\n"))
         result = ctypes.c_size_t()
         # EM_REPLACESEL targets this specific Edit/RichEdit control and supports Undo.
-        if not ctypes.windll.user32.SendMessageTimeoutW(
+        if not _user32().SendMessageTimeoutW(
             wintypes.HWND(self.control),
             0xC2,
             1,
@@ -61,7 +68,7 @@ def selection_span(control: int) -> tuple[int, int]:
     # EM_GETSEL returns offsets without reading editor text or touching the clipboard.
     start, end = wintypes.DWORD(), wintypes.DWORD()
     result = ctypes.c_size_t()
-    if not ctypes.windll.user32.SendMessageTimeoutW(
+    if not _user32().SendMessageTimeoutW(
         wintypes.HWND(control),
         0xB0,
         ctypes.byref(start),
@@ -78,7 +85,7 @@ def focused_editor(window: int) -> Editor | None:
     thread, pid = win32process.GetWindowThreadProcessId(window)
     info = ThreadInfo()
     info.size = ctypes.sizeof(info)
-    if not ctypes.windll.user32.GetGUIThreadInfo(thread, ctypes.byref(info)) or not info.focus:
+    if not _user32().GetGUIThreadInfo(thread, ctypes.byref(info)) or not info.focus:
         return None
     name = win32gui.GetClassName(info.focus).casefold()
     if name != "edit" and not name.startswith("richedit"):
