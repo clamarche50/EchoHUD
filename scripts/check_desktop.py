@@ -58,7 +58,8 @@ async def probe() -> None:
     )
     assert "% utilization" in system_readings("cpu")[0]
     backend.DATA_DIR = Path.cwd() / "smoke-data"
-    pdf_path = Path.cwd() / "scan.pdf"
+    # Windows runners can launch in an 8.3 alias of the temporary directory.
+    pdf_path = Path.cwd().resolve() / "scan.pdf"
     writer = PdfWriter()
     writer.add_blank_page(72, 72)
     writer.write(pdf_path)
