@@ -24,7 +24,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libportaudio2 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          sudo apt-get install -y libportaudio2 pulseaudio libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          pulseaudio --start --exit-idle-time=-1
       - name: macOS audio library
         if: runner.os == 'macOS'
         run: brew list portaudio || brew install portaudio

@@ -198,7 +198,8 @@ def main() -> None:
                 finally:
                     _winapi.CloseHandle(parent)
         else:
-            sys.stdin.buffer.read(1)
+            # Keep Python's buffered stdin lock available during interpreter shutdown.
+            os.read(sys.stdin.fileno(), 1)
         shutdown.set()
         # Interrupt slow model transfers when the HUD closes.
         import _thread
