@@ -181,6 +181,21 @@ async def test_registered_tools(bench: Workbench, tmp_path: Path) -> None:
     )
 
 
+async def test_filename_search_prioritizes_exact_then_labels_related(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bench: Workbench
+) -> None:
+    monkeypatch.setattr(file_tasks, "folder_path", lambda _: tmp_path)
+    for filename in ("Budget-Q4.pdf", "Budget.txt", "unrelated.pdf"):
+        (tmp_path / filename).touch()
+    related = await bench.files.find_files("budget.PDF")
+    assert "No exact filename match" in related and "Budget-Q4.pdf" in related
+    assert "Budget.txt" not in related and "unrelated.pdf" not in related
+    (tmp_path / "Budget.pdf").touch()
+    exact = await bench.files.find_files("budget.PDF")
+    assert "Budget.pdf" in exact and "Budget-Q4.pdf" not in exact
+    assert "No exact filename match" not in exact
+
+
 async def test_files_preview_and_undo_after_restart(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bench: Workbench
 ) -> None:

@@ -37,6 +37,7 @@ from echo_backend.agent.intents import (
     dictated_note,
     registered_check,
     selection_rewrite,
+    simple_note_lookup,
 )
 from echo_backend.agent.models import model_features
 from echo_backend.agent.models import ollama as ollama
@@ -501,6 +502,7 @@ async def run_turn(
         else None
     )
     note_text = dictated_note(prompt) if "save_note" in registry else None
+    lookup_note = "search_notes" in registry and not steps and simple_note_lookup(prompt)
     check_project = registered_check(prompt) if "run_dev_command" in registry else None
     review_checks = bool(
         re.search(r"\b(?:checks?|tests?)\b", prompt, re.I)
@@ -1125,7 +1127,10 @@ async def run_turn(
         if steps:
             return False
         last = state["messages"][-1]
-        if note_text and isinstance(last, ToolMessage) and last.name=="save_note":
+        if isinstance(last, ToolMessage) and (
+            (note_text and last.name == "save_note")
+            or (lookup_note and last.name == "search_notes")
+        ):
             return True
         if isinstance(last, ToolMessage) and last.additional_kwargs.get("outcome") == "denied":
             return True
@@ -1332,6 +1337,8 @@ async def run_turn(
         )
     )
     tools = [] if plain_question else select_tools(routing_prompt, registry)
+    if lookup_note:
+        tools = [registry["search_notes"].tool]
     if not visual:
         tools = [t for t in tools if t.name != "capture_screen_context"]
     selected_names = {t.name for t in tools}

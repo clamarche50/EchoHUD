@@ -63,7 +63,10 @@ def open_item(path: Path, reveal: bool = False) -> str:
 def find(folder: Path, words: str, extension: str, day: str) -> list[Path]:
     target = date.fromisoformat(day) if day else None
     terms = words.casefold().split()
+    literal = Path(words.strip().casefold())
+    filename_query = bool(literal.suffix and literal.name == words.strip().casefold())
     matches: list[tuple[float, Path]] = []
+    related: list[tuple[float, Path]] = []
     if not folder.is_dir():
         raise ValueError(f"Folder unavailable: {folder}")
     for base, dirs, files in os.walk(folder):
@@ -76,9 +79,18 @@ def find(folder: Path, words: str, extension: str, day: str) -> list[Path]:
         ]
         for name in files:
             p = Path(base, name)
-            if not all(t in name.casefold() for t in terms) or (
-                extension and p.suffix.lower() != "." + extension.lower().lstrip(".")
-            ):
+            if extension and p.suffix.lower() != "." + extension.lower().lstrip("."):
+                continue
+            bucket = matches
+            if filename_query:
+                if name.casefold() != literal.name:
+                    if (
+                        p.suffix.casefold() != literal.suffix
+                        or literal.stem not in p.stem.casefold()
+                    ):
+                        continue
+                    bucket = related
+            elif not all(t in name.casefold() for t in terms):
                 continue
             try:
                 if p.is_symlink() or not p.is_file():
@@ -88,8 +100,8 @@ def find(folder: Path, words: str, extension: str, day: str) -> list[Path]:
                 continue
             stamp = getattr(st, "st_birthtime", st.st_mtime)
             if target is None or datetime.fromtimestamp(stamp).date() == target:
-                matches.append((stamp, p))
-    return [p for _, p in sorted(matches, reverse=True)[:5]]
+                bucket.append((stamp, p))
+    return [p for _, p in sorted(matches or related, reverse=True)[:5]]
 
 
 class FileTasks:
@@ -111,7 +123,10 @@ class FileTasks:
                 buttons = {"Open": click(partial(open_item, p)), **buttons}
             key = self.cards.show(p.name, str(p), buttons, list_id=revision, position=rank)
             resources.append(Resource(kind="file", title=p.name, target=str(p), card_id=key))
-        return DisplayedList(revision, resources)
+        query = name.strip().casefold()
+        approximate = bool(paths and Path(query).suffix and paths[0].name.casefold() != query)
+        heading = "No exact filename match. Related files:" if approximate else ""
+        return DisplayedList(revision, resources, heading=heading)
 
     async def organize_files(
         self,

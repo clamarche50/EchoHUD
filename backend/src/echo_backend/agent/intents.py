@@ -211,11 +211,12 @@ def selection_rewrite(prompt: str) -> bool:
 def registered_check(prompt: str) -> str | None:
     """Keep the supplied project identity when a standalone registered check is requested."""
     text = prompt.strip().rstrip(".!?").replace("’", "'")
+    text = re.sub(r"^(?:I'd like to|I would like to|please)\s+", "", text, flags=re.I)
     target = r"(?P<project>[\w][\w.-]{0,79})"
     patterns = (
-        rf"(?:please )?(?:run|launch|execute) {target}'s (?:configured|registered) project check",
-        rf"(?:ask me before running|run|launch|execute) the (?:registered|configured) "
-        rf"(?:project )?check (?:on|for) {target}",
+        rf"(?:run|launch|execute) {target}'s (?:configured|registered) project check",
+        rf"(?:ask me before running|run|launch|execute) the "
+        rf"(?:(?:registered|configured) (?:project )?|project )check (?:on|for) {target}",
         rf"demande mon accord pour (?:le check|la vérification) (?:d'|du projet ){target}",
         rf"{target} project, (?:run|lance) (?:the |la commande )?check",
     )
@@ -236,4 +237,33 @@ def dictated_note(prompt: str) -> str | None:
         prompt.strip(),
         re.I,
     )
+    if match:
+        return match[1]
+    match = re.fullmatch(
+        r"(?:make|save|write) (?:a|this) note with (?:the )?exact text(?:\s*:\s*|\s+)(\S[\s\S]*)",
+        prompt.strip(),
+        re.I,
+    )
     return match[1] if match else None
+
+
+def simple_note_lookup(prompt: str) -> bool:
+    """Recognize requests to display saved notes without a second operation."""
+    text = prompt.strip().rstrip(".?!").strip()
+    if re.search(r"[,;:\n]|\b(?:and|then|et|puis|instead|plutôt)\b", text, re.I):
+        return False
+    term = r"[\w'’-]+(?: [\w'’-]+)*"
+    qualifier = r"(?:for|with|about|mentioning|containing|by the word|contenant|avec|sur)"
+    return (
+        re.fullmatch(
+            rf"(?:please )?(?:find|search|retrieve|look up|show(?: me)?|cherche|retrouve|"
+            rf"montre(?:-moi)?|affiche) (?:"
+            rf"(?:(?:my|that|the|la|les|mes|une) )?(?:saved )?notes?(?: {qualifier} {term})?|"
+            rf"the {term} note|ma note(?: {qualifier})? {term}|{term} dans mes notes)|"
+            rf"(?:what|which) note did I save {qualifier} {term}|"
+            rf"quelles? notes? (?:contient|contiennent) {term}",
+            text,
+            re.I,
+        )
+        is not None
+    )

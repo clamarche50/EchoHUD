@@ -20,8 +20,12 @@ class DisplayedList(str):
     resources: list[Resource]
     revision: str
 
-    def __new__(cls, revision: str, resources: list[Resource]) -> "DisplayedList":
+    def __new__(
+        cls, revision: str, resources: list[Resource], *, heading: str = ""
+    ) -> "DisplayedList":
         body = "\n".join(f"{i}. {item['target']}" for i, item in enumerate(resources, 1))
+        if heading and body:
+            body = heading + "\n" + body
         result = super().__new__(cls, body or "No files matched those clues.")
         result.resources = resources
         result.revision = revision
