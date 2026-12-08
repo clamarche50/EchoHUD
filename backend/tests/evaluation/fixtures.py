@@ -18,8 +18,9 @@ from echo_backend.tools.workbench import Workbench
 
 class Studio:
     def __init__(self, root: Path, fixture: str, log: Callable[..., None]):
-        self.root = root
-        self.folder = root / "Downloads"
+        # Resolved like the real folder_path(): Windows runners use 8.3 short temp paths.
+        self.root = root.resolve()
+        self.folder = self.root / "Downloads"
         self.folder.mkdir()
         for name in ("invoice-042.pdf", "Screenshot-A.png", "Screenshot-collision.png"):
             (self.folder / name).write_text("synthetic")
