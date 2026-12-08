@@ -39,10 +39,57 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 Meetings = Callable[[datetime], Awaitable[list[tuple[datetime, str, str]]]]
 
 
-def foreground_window() -> tuple[str, str] | None:
-    """(application, title) of the focused window, excluding the HUD itself."""
+MAC_TITLE_REFRESH_SEC = 10.0
+_mac_title: tuple[str, float, str] | None = None  # app, checked at (monotonic), title
+
+
+def macos_foreground(max_title_age: float) -> tuple[str, str] | None:
+    """Frontmost window from the Quartz window list, without starting a process.
+
+    Without Screen Recording permission the list hides window titles. The title is then read
+    through System Events (an `osascript` process), but only when the frontmost app changes
+    or the cached title is older than `max_title_age`: a once-a-second AppleScript probe cost
+    about 15% of a core on a macOS runner.
+    """
+    global _mac_title
+    import Quartz
+
+    windows = Quartz.CGWindowListCopyWindowInfo(
+        Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements,
+        Quartz.kCGNullWindowID,
+    )
+    front = next((w for w in windows or () if w.get("kCGWindowLayer") == 0), None)
+    if front is None:
+        return None
+    app = str(front.get("kCGWindowOwnerName") or "")
+    title = str(front.get("kCGWindowName") or "")
+    if title:
+        return app, title
+    now = monotonic()
+    cached = _mac_title
+    if cached and cached[0] == app and now - cached[1] < max_title_age:
+        return app, cached[2]
+    import pywinctl
+
+    window = pywinctl.getActiveWindow()
+    title = str(window.title) if window else ""
+    _mac_title = (app, now, title)
+    return app, title
+
+
+def foreground_window(max_title_age: float = 0.0) -> tuple[str, str] | None:
+    """(application, title) of the focused window, excluding the HUD itself.
+
+    `max_title_age` lets background sampling reuse a recent macOS title; requests that act on
+    "this" ask for a fresh one.
+    """
     try:
-        if sys.platform == "win32":
+        if sys.platform == "darwin":
+            found = macos_foreground(max_title_age)
+            if found is None:
+                return None
+            app, title = found
+        elif sys.platform == "win32":
             import win32gui
             import win32process
 
@@ -81,12 +128,13 @@ def idle_seconds() -> float | None:
                 ticks = int(windll.kernel32.GetTickCount()) & 0xFFFFFFFF
                 return ((ticks - int(info.dwTime)) & 0xFFFFFFFF) / 1000
         elif sys.platform == "darwin":
-            out = subprocess.run(
-                ["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True, timeout=3
-            ).stdout
-            match = re.search(r'"HIDIdleTime" = (\d+)', out)
-            if match:
-                return int(match[1]) / 1e9
+            import Quartz
+
+            return float(
+                Quartz.CGEventSourceSecondsSinceLastEventType(
+                    Quartz.kCGEventSourceStateHIDSystemState, Quartz.kCGAnyInputEventType
+                )
+            )
         elif shutil.which("xprintidle"):
             out = subprocess.run(["xprintidle"], capture_output=True, text=True, timeout=3)
             return int(out.stdout.strip()) / 1000
@@ -137,6 +185,10 @@ def process_names() -> set[str]:
     return names
 
 
+def background_focus() -> tuple[str, str] | None:
+    return foreground_window(max_title_age=MAC_TITLE_REFRESH_SEC)
+
+
 class Sources:
     """Runs every probe loop. Probes and timing are injectable for tests."""
 
@@ -147,7 +199,7 @@ class Sources:
         meetings: Meetings | None = None,
         away_after_sec: float = 1800,
         meeting_lead_sec: float = 180,
-        focus: Callable[[], tuple[str, str] | None] = foreground_window,
+        focus: Callable[[], tuple[str, str] | None] = background_focus,
         idle: Callable[[], float | None] = idle_seconds,
     ) -> None:
         self.bus = bus
