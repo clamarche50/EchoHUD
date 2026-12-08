@@ -104,6 +104,7 @@ def wifi_network() -> str | None:
                 creationflags=NO_WINDOW,
             ).stdout
             match = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.M)
+            return match[1].strip() if match else None
         elif sys.platform == "darwin":
             out = subprocess.run(
                 ["networksetup", "-getairportnetwork", "en0"],
@@ -112,12 +113,10 @@ def wifi_network() -> str | None:
                 timeout=5,
             ).stdout
             match = re.search(r"Network:\s*(.+)$", out, re.M)
+            return match[1].strip() if match else None
         elif shutil.which("iwgetid"):
             out = subprocess.run(["iwgetid", "-r"], capture_output=True, text=True, timeout=5)
             return out.stdout.strip() or None
-        else:
-            return None
-        return match[1].strip() if match else None
     return None
 
 
