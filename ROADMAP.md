@@ -103,7 +103,7 @@
 - [x] Changed files, selection or Git index/HEAD invalidate stale approval.
 - [x] “Undo the rename” targets its original resource and refuses to overwrite intervening edits.
 - [x] Cancelling job A does not cancel unrelated job B or current speech.
-- [ ] Subprocess descendants are cleaned up on supported platforms; unknown detached effects remain visible. Finished children are swept and surviving detached processes are named in the receipt; verified on Windows and natively on Linux. The macOS run happens in CI on the next push.
+- [x] Subprocess descendants are cleaned up on supported platforms; unknown detached effects remain visible. Finished children are swept and surviving detached processes are named in the receipt; verified on Windows 11 and in CI run 48123395583 on Ubuntu, Windows and macOS.
 - [x] Restart/PID-reuse fixtures prove the supervisor never kills or adopts a process using an old PID alone.
 - [x] A prior check is only described as current if its recorded inputs/environment still match.
 
@@ -149,7 +149,7 @@
 - [x] Pause everything stops every background probe, follow-up listening, Recall, Moments and routine triggers.
 - [x] Backend lint, strict mypy and tests, frontend tests and production build, and `cargo check` pass.
 - [ ] In-room owner-lock and follow-up listening checks with real speakers and room echo.
-- [ ] Background CPU stays below 2% with Recall and Moments on (native measurement on Windows, macOS and Linux). Windows 11: 0.37% of one core over 300 s with every probe subscribed; headless Linux: 0.30%. macOS and a Linux desktop need the new CI step or a native run.
+- [x] Background CPU stays below 2% with Recall and Moments on (native measurement on Windows, macOS and Linux). Measured with every probe subscribed: Windows 11 desktop 0.37% of one core over 300 s; CI run 48123395583 over 120 s on macOS 26 arm64 0.58%, Windows Server 2025 0.43% and Ubuntu 0.47%. The first macOS measurement (15.6%) found a once-a-second AppleScript probe, now replaced by Quartz calls. CI runners have no user activity, so focus changes were rare there.
 - [x] Hosted routing evaluation with `embeddinggemma` installed, compared against the keyword-only baseline: hosted 24/24 vs 23/24, local release sequences 99/100 vs 96/100. Tool routing stays keyword-only by default (`agent.embedding_routing`); see the implementation log.
 
 Windows process containment, synthetic bilingual playback, local model inference, the built HUD and selected-file workflows have fixture evidence. Physical room audio and native macOS/Linux checks remain open. The operating-system matrix and remaining user release gates are tracked in [the release report](docs/evaluations/VNEXT_RELEASE.md).

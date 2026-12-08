@@ -181,8 +181,12 @@ The 24-case deterministic suite had dropped to 22/24 since plan cards were added
 | --- | ---: | ---: | ---: | ---: |
 | Windows 11 AMD64, 16 logical cores, 20 s warm-up | 300 s | 1.09 s | 0.37 % | 0.02 % |
 | Linux (Debian container on the WSL2 kernel), headless, 10 s warm-up | 120 s | 0.36 s | 0.30 % | 0.02 % |
+| macOS 26 arm64, CI runner (first run, AppleScript focus probe) | 120 s | — | 15.61 % | 5.20 % |
+| macOS 26 arm64, CI runner (Quartz probes) | 120 s | 0.70 s | 0.58 % | 0.19 % |
+| Windows Server 2025, CI runner | 120 s | 0.52 s | 0.43 % | 0.11 % |
+| Ubuntu, CI runner | 120 s | 0.56 s | 0.47 % | 0.12 % |
 
-The budget is checked against one core (under 2 %), which is stricter than Task Manager's whole-machine figure. The Linux container has no display, so the window probe found nothing to record; it bounds the probe loops' overhead, not a desktop session. CI now runs the script for 120 s on Ubuntu, macOS and Windows after the tests. Native macOS and Linux desktop figures will come from that step on the next push.
+The budget is checked against one core (under 2 %), which is stricter than Task Manager's whole-machine figure. The Linux container has no display, so the window probe found nothing to record; it bounds the probe loops' overhead, not a desktop session. CI now runs the script for 120 s on Ubuntu, macOS and Windows after the tests. The first macOS run exceeded the budget. `pywinctl.getActiveWindow()` starts an `osascript` process, and the focus probe called it every second; the idle probe also started `ioreg` every 5 s. `watchers/sources.py` now reads the frontmost window from `CGWindowListCopyWindowInfo` and idle time from `CGEventSourceSecondsSinceLastEventType`. AppleScript reads the title only when the frontmost app changes or the cached title is 10 s old, which happens when titles are hidden without Screen Recording permission. Requests resolving “this” still ask for a fresh title. The final CI numbers are from run 48123395583. CI runners have no user activity, so they bound the probes' idle overhead rather than a busy desktop.
 
 ### Embedding routing evaluation (M14)
 
@@ -202,3 +206,5 @@ The first two hosted pairs (`fac49038…`/`d00c299d…`, then `ef8954e3…`/`354
 ### Verification
 
 Windows 11: Ruff, strict mypy (71 source files), 392 backend tests (1 Windows-irrelevant skip), four frontend tests, the Vite build and `cargo check --locked` passed. Linux (Debian bookworm container, Python 3.12): 390 backend tests passed, 3 platform skips.
+
+CI on branch `nextgen-assistant` also found two problems that local runs missed, both now fixed. First, on Linux, mypy narrows `sys.platform`, so the Wi-Fi probe's shared `match` variable was undefined; each branch now returns its own value. Second, the evaluation studio used an unresolved temporary folder, so on GitHub's Windows runners (8.3 short temp paths) `organize_files`' link guard skipped every fixture file. This was reproduced locally with a short `TEMP`. Run 48123395583 passed on Ubuntu (390 passed, 3 skipped), Windows (391 passed, 2 skipped) and macOS (390 passed, 3 skipped).
