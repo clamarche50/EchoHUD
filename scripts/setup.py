@@ -207,13 +207,22 @@ def main() -> None:
             time.sleep(1)
         else:
             raise RuntimeError(f"Ollama did not start. See {config / 'ollama.log'}")
-    model = subprocess.check_output(
+    model, embedding = subprocess.check_output(
         ["uv", "run", "--no-sync", "python", "-c",
-         "from echo_backend.config import load_config; print(load_config().agent.llm_model)"],
+         "from echo_backend.config import load_config; a = load_config().agent; "
+         "print(a.llm_model); print(a.embedding_model)"],
         cwd=ROOT / "backend",
         text=True,
-    ).strip()
+    ).strip("
+").split("
+")
     subprocess.run(["ollama", "pull", model], check=True)
+    # Embeddings improve tool routing, memory and Recall search; keyword matching still
+    # works without them, so a failed pull does not stop setup.
+    if embedding.strip() and subprocess.run(
+        ["ollama", "pull", embedding.strip()], check=False
+    ).returncode:
+        print(f"Could not pull {embedding}. EchoHUD will use keyword matching instead.")
     print(f"EchoHUD is ready. Configuration: {config}")
 
 

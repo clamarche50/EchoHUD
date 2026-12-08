@@ -11,7 +11,7 @@ from typing import Literal
 import psutil
 import pyperclip
 
-from echo_backend.foreground import check_effect, foreground
+from echo_backend.foreground import action_id, check_effect, foreground
 
 
 def read_clipboard() -> str:
@@ -168,6 +168,7 @@ class Timers:
     def __init__(self, alert: Callable[[str], Awaitable[None]]) -> None:
         self.alert = alert
         self.tasks: set[asyncio.Task[None]] = set()
+        self.keyed: dict[str, asyncio.Task[None]] = {}
 
     async def set_timer(self, seconds: int, label: str) -> str:
         """Schedule a local countdown and speak its label when the time expires."""
@@ -184,7 +185,17 @@ class Timers:
         task = asyncio.create_task(ring(), context=background)
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        if key := action_id.get():
+            self.keyed[key] = task
+            task.add_done_callback(lambda _: self.keyed.pop(key, None))
         return f"Timer set for {seconds} seconds."
+
+    def cancel(self, key: str) -> bool:
+        task = self.keyed.pop(key, None)
+        if task is None or task.done():
+            return False
+        task.cancel()
+        return True
 
     async def close(self) -> None:
         tasks = list(self.tasks)

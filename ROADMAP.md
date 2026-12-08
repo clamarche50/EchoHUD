@@ -103,7 +103,7 @@
 - [x] Changed files, selection or Git index/HEAD invalidate stale approval.
 - [x] “Undo the rename” targets its original resource and refuses to overwrite intervening edits.
 - [x] Cancelling job A does not cancel unrelated job B or current speech.
-- [ ] Subprocess descendants are cleaned up on supported platforms; unknown detached effects remain visible.
+- [ ] Subprocess descendants are cleaned up on supported platforms; unknown detached effects remain visible. Finished children are swept and surviving detached processes are named in the receipt; verified on Windows and natively on Linux. The macOS run happens in CI on the next push.
 - [x] Restart/PID-reuse fixtures prove the supervisor never kills or adopts a process using an old PID alone.
 - [x] A prior check is only described as current if its recorded inputs/environment still match.
 
@@ -131,10 +131,26 @@
 
 ## Milestone 13 — Platform capabilities, integration and release gates
 - [ ] All claimed platform capabilities have native evidence; unsupported ones have tested fallback messaging.
-- [ ] Permission denial, headless mode and absent apps/models do not break unrelated core functionality.
+- [x] Permission denial, headless mode and absent apps/models do not break unrelated core functionality. `tests/test_degraded_modes.py` covers a refused microphone, a session without a window library, a stopped model server, a missing model and a missing application, with specific messages; it passes on Windows and Linux.
 - [x] A provisioned Windows core completes synthetic STT, real local inference and TTS with off-machine Python socket connections blocked and tracing off. Other platforms still need native verification.
-- [ ] Package relocation smoke, frontend/Rust checks and backend tests pass in the documented CI matrix.
+- [x] Package relocation smoke, frontend/Rust checks and backend tests pass in the documented CI matrix: checks run 47859495593 (Ubuntu, Windows and macOS at `628ee9e`) and the installer run 47731999204 with relocated-backend imports (NSIS, DMG and DEB at `4335ddd`). Uncommitted work must pass the same matrix after it is pushed.
 - [x] Handoff export includes only selected scope and never silently sends context to a third party.
+
+## Milestone 14 — Next-generation assistant (desktop awareness, undo, memory, routines)
+- [x] **Deliverables:** event bus with change-driven probes (`watchers/`), universal undo journal (`tools/undo.py`, `tools/reversals.py`), hybrid IDF + embedding tool routing (`agent/embeddings.py`), “this” resolution (`agent/deixis.py`), plan cards (`agent/plan.py`), owner voice lock and follow-up listening (`audio/speaker_id.py`, `audio/vad_wake.py`), memory ledger (`agent/facts.py`), Desktop Recall (`recall.py`), Moments (`moments.py`), voice routines (`voice_routines.py`), runtime wiring (`companion.py`, `main.py`) and the HUD Privacy & Memory panel.
+- [x] “Undo that” reverses the last request's journaled actions newest-first after an approval card, and stops at the first failed inverse with an explanation.
+- [x] A compound request or routine is one plan card: steps can be removed or approved one at a time, blocked steps refuse the whole plan, and no step bypasses its own confirmation policy.
+- [x] “This” resolves to selection → fresh HUD card → pointer area → clipboard → active window, and the HUD shows what was used; window and card text reach the model as untrusted data.
+- [x] Only explicit “remember that …” stores a fact; suggested facts need a click; at most five relevant facts are injected, labelled as data.
+- [x] Recall is off by default, encrypted with a keyring-held key, skips private/password windows, expires rows and is fully deleted (key included) from the Privacy tab.
+- [x] Moments are cards only, at most three an hour, with “Less like this” persisted.
+- [x] Routines are data (no generated code), validated against the live registry, always shown as a plan card and never approved by a trigger.
+- [x] With voice lock on, a non-owner “yes” cannot approve (anyone can cancel); a rejected approval falls back to the HUD button.
+- [x] Pause everything stops every background probe, follow-up listening, Recall, Moments and routine triggers.
+- [x] Backend lint, strict mypy and tests, frontend tests and production build, and `cargo check` pass.
+- [ ] In-room owner-lock and follow-up listening checks with real speakers and room echo.
+- [ ] Background CPU stays below 2% with Recall and Moments on (native measurement on Windows, macOS and Linux). Windows 11: 0.37% of one core over 300 s with every probe subscribed; headless Linux: 0.30%. macOS and a Linux desktop need the new CI step or a native run.
+- [x] Hosted routing evaluation with `embeddinggemma` installed, compared against the keyword-only baseline: hosted 24/24 vs 23/24, local release sequences 99/100 vs 96/100. Tool routing stays keyword-only by default (`agent.embedding_routing`); see the implementation log.
 
 Windows process containment, synthetic bilingual playback, local model inference, the built HUD and selected-file workflows have fixture evidence. Physical room audio and native macOS/Linux checks remain open. The operating-system matrix and remaining user release gates are tracked in [the release report](docs/evaluations/VNEXT_RELEASE.md).
 

@@ -54,6 +54,13 @@ class VoiceDetector:
         self.barge_frames: list[PCM] = []
         self.barge_silence = 0
         self.barge_overlong = False
+        # A follow-up or enrolment window replaces the wake word with a longer start timeout.
+        self.start_timeout: float | None = None
+
+    def listen_without_wake(self, seconds: float) -> None:
+        """Open the microphone for one utterance after a reply, without the wake word."""
+        self.reset()
+        self.start_timeout = seconds
 
     def reset(self) -> None:
         self.frames.clear()
@@ -65,6 +72,7 @@ class VoiceDetector:
         self.waited_samples = 0
         self.wake_tail = False
         self.wake_buffer = np.empty(0, dtype=np.int16)
+        self.start_timeout = None
         self.wake.reset()
         self.vad.reset_states()
 
@@ -78,6 +86,8 @@ class VoiceDetector:
     ) -> Detection | None:
         cfg = self.config
         speech = float(self.vad(torch.from_numpy(frame), 16000)) >= cfg.wake_word.vad_threshold
+        if echo and state == AssistantState.LISTENING:
+            speech = False  # EchoHUD's own reply (or its room echo) never opens a follow-up.
         if state == AssistantState.SPEAKING and cfg.audio.barge_in_enabled:
             # Segment a short command without feeding playback-time speech into a user turn.
             voiced = (
@@ -130,7 +140,8 @@ class VoiceDetector:
                     self.frames.pop(0)
                 self.wake_tail = self.wake_tail and speech and self.waited_samples < rate // 2
                 if self.wake_tail or not speech:
-                    if self.waited_samples >= cfg.wake_word.speech_start_timeout_sec * rate:
+                    timeout = self.start_timeout or cfg.wake_word.speech_start_timeout_sec
+                    if self.waited_samples >= timeout * rate:
                         self.reset()
                         return Detection("utterance")
                     return None

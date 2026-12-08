@@ -41,6 +41,9 @@ jobs:
       - name: Test
         working-directory: backend
         run: uv run --locked pytest
+      - name: Background awareness CPU budget (Recall, Moments, every trigger probe)
+        working-directory: backend
+        run: uv run --locked python -m tests.evaluation.background_cpu --seconds 120
       - name: Install HUD dependencies
         working-directory: frontend
         run: npm ci

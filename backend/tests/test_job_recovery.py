@@ -65,6 +65,86 @@ async def test_per_project_cancel_descendants_pid_reuse_and_duplicate_delivery(t
             await projects.jobs.cancel(key)
 
 
+def gone(pid: int) -> bool:
+    try:
+        return psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+
+
+def project_bench(root, parent):
+    config = Config(projects={"A": Project(directory=root, check=[sys.executable, "-c", parent])})
+    return Workbench(config, root, lambda _: None).projects
+
+
+SLEEPER = "import time;time.sleep(45)"
+QUIET = "stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL"
+
+
+async def test_finished_job_sweeps_background_children(tmp_path):
+    # Windows closes the job object; POSIX kills the session's process group after exit.
+    parent = (
+        "import subprocess,sys,pathlib\n"
+        f"p=subprocess.Popen([sys.executable,'-c',{SLEEPER!r}],{QUIET})\n"
+        "pathlib.Path('child').write_text(str(p.pid))"
+    )
+    projects = project_bench(tmp_path, parent)
+    receipt = await projects.run_dev_command("check", "A")
+    pid = int((tmp_path / "child").read_text())
+    try:
+        assert "passed" in receipt and "outside EchoHUD" not in receipt
+        assert gone(pid)
+    finally:
+        if not gone(pid):
+            psutil.Process(pid).kill()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX sessions can leave the process group")
+async def test_cancelled_job_reports_a_detached_daemon(tmp_path):
+    parent = (
+        "import subprocess,sys,time,pathlib\n"
+        f"p=subprocess.Popen([sys.executable,'-c',{SLEEPER!r}],start_new_session=True,{QUIET})\n"
+        "pathlib.Path('child').write_text(str(p.pid));time.sleep(45)"
+    )
+    projects = project_bench(tmp_path, parent)
+    token = action_id.set("job-daemon")
+    try:
+        await projects.project_job("start", "A")
+    finally:
+        action_id.reset(token)
+    pid = int(await wait_file(tmp_path / "child"))
+    try:
+        await asyncio.sleep(0.6)  # At least two descendant samples.
+        receipt = await projects.project_job("cancel", job_id="job-daemon")
+        assert "cancelled" in receipt
+        assert "outside EchoHUD's control" in receipt and f"PID {pid}" in receipt
+    finally:
+        if not gone(pid):
+            psutil.Process(pid).kill()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows job objects")
+async def test_windows_job_contains_breakaway(tmp_path):
+    breakaway = 0x01000000  # CREATE_BREAKAWAY_FROM_JOB
+    parent = (
+        "import subprocess,sys,pathlib\n"
+        "try:\n"
+        f"    p=subprocess.Popen([sys.executable,'-c',{SLEEPER!r}],creationflags={breakaway},"
+        f"{QUIET})\n"
+        "    pathlib.Path('child').write_text(str(p.pid))\n"
+        "except OSError:\n"
+        "    pathlib.Path('child').write_text('denied')"
+    )
+    projects = project_bench(tmp_path, parent)
+    await projects.run_dev_command("check", "A")
+    # Windows either refuses the breakaway or keeps the child in the job; it never survives.
+    result = (tmp_path / "child").read_text()
+    survived = result != "denied" and not gone(int(result))
+    if survived:
+        psutil.Process(int(result)).kill()
+    assert not survived
+
+
 async def test_verified_check_survives_restart_and_invalidates_on_dirty_or_env_change(
     tmp_path, monkeypatch
 ):

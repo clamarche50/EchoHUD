@@ -75,8 +75,32 @@ def image_url(image: "Image.Image") -> str:
 WindowHandle = int | tuple[str, str]
 
 
+POINTER_CROP = (800, 500)
+
+
+def pointer_area(
+    x: int, y: int, monitors: list[dict[str, int]], size: tuple[int, int] = POINTER_CROP
+) -> dict[str, int]:
+    """A crop around the pointer, shifted to stay on the monitor that contains it."""
+    screen = next(
+        (
+            m
+            for m in monitors
+            if m["left"] <= x < m["left"] + m["width"] and m["top"] <= y < m["top"] + m["height"]
+        ),
+        None,
+    )
+    if screen is None:
+        raise ValueError("Cannot locate the mouse pointer on a monitor.")
+    width, height = min(size[0], screen["width"]), min(size[1], screen["height"])
+    left = min(max(x - width // 2, screen["left"]), screen["left"] + screen["width"] - width)
+    top = min(max(y - height // 2, screen["top"]), screen["top"] + screen["height"] - height)
+    return {"left": left, "top": top, "width": width, "height": height}
+
+
 def screen_image(
-    monitor: Literal["active", "primary", "window"], expected_window: WindowHandle | None
+    monitor: Literal["active", "primary", "window", "pointer"],
+    expected_window: WindowHandle | None,
 ) -> str:
     from mss import MSS
     from PIL import Image
@@ -84,7 +108,12 @@ def screen_image(
     try:
         with MSS() as display:
             area = display.primary_monitor
-            if monitor in {"active", "window"}:
+            if monitor == "pointer":
+                from pynput.mouse import Controller
+
+                x, y = (int(v) for v in Controller().position)
+                area = pointer_area(x, y, display.monitors[1:])
+            elif monitor in {"active", "window"}:
                 window = None
                 with suppress(Exception):
                     import pywinctl
@@ -318,14 +347,18 @@ class Desktop:
         if not argv:
             raise ValueError("Choose a configured application: " + ", ".join(commands))
         check_command(argv)
+        program = shutil.which(argv[0])
+        if program is None:
+            raise ValueError(f"{application} isn't installed here: {argv[0]} was not found.")
         check_effect()
-        subprocess.Popen(argv)
+        subprocess.Popen([program, *argv[1:]])
         return f"Opened {application}."
 
     async def capture_screen_context(
-        self, question: str, monitor: Literal["active", "primary", "window"] = "active"
+        self, question: str, monitor: Literal["active", "primary", "window", "pointer"] = "active"
     ) -> str:
-        """Read the requested monitor or visible pinned-window area for a visual question."""
+        """Read the requested monitor, pinned-window area or the area around the mouse pointer
+        for a visual question."""
         from echo_backend.agent.graph import ollama
 
         endpoint(self.config.agent, private_content=True)
@@ -553,7 +586,16 @@ class Desktop:
             row = db.execute("SELECT windows FROM layouts WHERE name=?", (name,)).fetchone()
         if not row:
             return f"No layout named {name}."
-        pending = json.loads(row[0])
+        return f"{self.apply_geometry(json.loads(row[0]), wait)} in {name}."
+
+    @staticmethod
+    def window_geometry() -> list[list[Any]]:
+        """The current position of every visible window, in saved-layout form."""
+        return [[w.title, w.getAppName(), list(w.box)] for w in windows()]
+
+    @staticmethod
+    def apply_geometry(pending: list[list[Any]], wait: float = 0) -> str:
+        pending = [list(item) for item in pending]
         total = len(pending)
         used = set()
         deadline = time.monotonic() + wait
@@ -573,4 +615,4 @@ class Desktop:
             if not pending or time.monotonic() >= deadline:
                 break
             time.sleep(0.25)
-        return f"Restored {len(used)} of {total} windows in {name}."
+        return f"Restored {len(used)} of {total} windows"

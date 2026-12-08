@@ -83,6 +83,7 @@ fn main() {
                 .text("show", "Show HUD")
                 .text("listen", "Listen Now")
                 .text("mute", "Mute/Unmute")
+                .text("pause", "Pause/Resume Everything")
                 .text("settings", "Settings")
                 .separator()
                 .text("quit", "Quit")

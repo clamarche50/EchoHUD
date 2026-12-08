@@ -9,7 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from echo_backend.calendar_display import calendar_time
-from echo_backend.foreground import check_effect
+from echo_backend.foreground import action_id, check_effect
 from echo_backend.tools.cards import Cards
 
 
@@ -32,9 +32,24 @@ class Reminders:
         with closing(sqlite3.connect(self.path)) as db, db:
             check_effect()
             db.execute(
-                "INSERT INTO reminders VALUES (?,?,?)", (uuid4().hex, due.timestamp(), title)
+                "INSERT OR IGNORE INTO reminders VALUES (?,?,?)",
+                (action_id.get() or uuid4().hex, due.timestamp(), title),
             )
         return f"Reminder saved for {calendar_time(due)}: {title}"
+
+    def delete(self, key: str) -> bool:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            check_effect()
+            removed = db.execute("DELETE FROM reminders WHERE id=?", (key,)).rowcount > 0
+        if card := self.presentations.pop(key, None):
+            self.cards.dismiss(card)
+        return removed
+
+    def due_within(self, seconds: float) -> list[tuple[float, str]]:
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute(
+                "SELECT due,title FROM reminders WHERE due<=? ORDER BY due", (time() + seconds,)
+            ).fetchall()
 
     async def list_reminders(self) -> str:
         """List pending reminders, including snoozed and overdue items."""

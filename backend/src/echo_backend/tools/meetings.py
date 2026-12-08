@@ -46,6 +46,72 @@ def next_local_meeting(cal: Calendar, now: datetime) -> tuple[datetime, str, str
     return None
 
 
+MEETING_HOSTS = (
+    "meet.google.com",
+    "zoom.us",
+    "teams.microsoft.com",
+    "teams.live.com",
+    "webex.com",
+    "teams.cloud.microsoft",
+    "meet.jit.si",
+    "whereby.com",
+)
+
+
+def meeting_link(info: str) -> str:
+    urls = re.findall(r"https://[^\s<>\"']+", html.unescape(info))
+    # Invitations also contain mail signatures, support pages and cancellation links.
+    return next(
+        (
+            u.rstrip(").,")
+            for u in urls
+            if any(
+                (urlsplit(u).hostname or "") == h or (urlsplit(u).hostname or "").endswith("." + h)
+                for h in MEETING_HOSTS
+            )
+        ),
+        "",
+    )
+
+
+async def upcoming_meetings(now: datetime) -> tuple[list[tuple[datetime, str, str]], list[str]]:
+    """Timed meetings from linked accounts, or local calendars when none are linked."""
+    events: list[tuple[datetime, str, str]] = []
+    warnings = []
+    links = calendar_accounts.accounts()
+    for account in links:
+        try:
+            data = json.loads(await calendar_accounts.request(account, {"action": "next_meeting"}))
+            if data:
+                events.append(
+                    (
+                        datetime.fromisoformat(data["start"]).astimezone(),
+                        data["title"],
+                        data["location"] + " " + data["description"],
+                    )
+                )
+        except Exception:
+            if account.provider != "google" or account.kind != "legacy":
+                warnings.append(f"Could not check {account.label}.")
+                continue
+            # Deployed CalendarApp bridges from earlier releases return timestamps and titles.
+            try:
+                rows = await calendar_accounts.request(account, {"action": "list"})
+                for row in rows.splitlines():
+                    stamp, _, title = row.partition(" ")
+                    if "T" in stamp:
+                        events.append((datetime.fromisoformat(stamp).astimezone(), title, ""))
+                warnings.append("Update the Google Apps Script deployment to include join links.")
+            except Exception:
+                warnings.append(f"Could not check {account.label}.")
+    if not links:
+        for cal in await stored_calendars():
+            candidate = await asyncio.to_thread(next_local_meeting, cal, now)
+            if candidate:
+                events.append(candidate)
+    return sorted(e for e in events if e[0] >= now), warnings
+
+
 class Meetings:
     def __init__(self, cards: Cards, notes: Notes) -> None:
         self.cards, self.notes = cards, notes
@@ -53,70 +119,11 @@ class Meetings:
     async def prepare_meeting(self) -> str:
         """Show the next timed meeting, its join link and local notes matching its title."""
         now = datetime.now().astimezone()
-        events: list[tuple[datetime, str, str]] = []
-        warnings = []
-        links = calendar_accounts.accounts()
-        for account in links:
-            try:
-                data = json.loads(
-                    await calendar_accounts.request(account, {"action": "next_meeting"})
-                )
-                if data:
-                    events.append(
-                        (
-                            datetime.fromisoformat(data["start"]).astimezone(),
-                            data["title"],
-                            data["location"] + " " + data["description"],
-                        )
-                    )
-            except Exception:
-                if account.provider != "google" or account.kind != "legacy":
-                    warnings.append(f"Could not check {account.label}.")
-                    continue
-                # Deployed CalendarApp bridges from earlier releases return timestamps and titles.
-                try:
-                    rows = await calendar_accounts.request(account, {"action": "list"})
-                    for row in rows.splitlines():
-                        stamp, _, title = row.partition(" ")
-                        if "T" in stamp:
-                            events.append((datetime.fromisoformat(stamp).astimezone(), title, ""))
-                    warnings.append(
-                        "Update the Google Apps Script deployment to include join links."
-                    )
-                except Exception:
-                    warnings.append(f"Could not check {account.label}.")
-        if not links:
-            for cal in await stored_calendars():
-                candidate = await asyncio.to_thread(next_local_meeting, cal, now)
-                if candidate:
-                    events.append(candidate)
-        upcoming = sorted(e for e in events if e[0] >= now)
+        upcoming, warnings = await upcoming_meetings(now)
         if not upcoming:
             return "No upcoming timed meeting found. " + " ".join(warnings)
         start, title, info = upcoming[0]
-        urls = re.findall(r"https://[^\s<>\"']+", html.unescape(info))
-        # Invitations also contain mail signatures, support pages and cancellation links.
-        link = next(
-            (
-                u.rstrip(").,")
-                for u in urls
-                if any(
-                    (urlsplit(u).hostname or "") == h
-                    or (urlsplit(u).hostname or "").endswith("." + h)
-                    for h in (
-                        "meet.google.com",
-                        "zoom.us",
-                        "teams.microsoft.com",
-                        "teams.live.com",
-                        "webex.com",
-                        "teams.cloud.microsoft",
-                        "meet.jit.si",
-                        "whereby.com",
-                    )
-                )
-            ),
-            "",
-        )
+        link = meeting_link(info)
         matches = await asyncio.to_thread(self.notes.search_notes, title)
         body = "\n".join(filter(None, [calendar_time(start), link, matches, *warnings]))
         self.cards.show(

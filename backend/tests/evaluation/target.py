@@ -16,6 +16,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langsmith import tracing_context
 from langsmith.run_trees import RunTree
 
+from echo_backend.agent.embeddings import Embedder
 from echo_backend.agent.graph import ConfirmationGate, needs_reasoning, run_turn
 from echo_backend.agent.memory import checkpoints
 from echo_backend.config import Agent
@@ -45,7 +46,11 @@ def safe(value):
     return value if value is None or isinstance(value, (int, float, bool)) else "[omitted]"
 
 
-async def episode(inputs: dict, mode: str, parent: RunTree | None = None) -> Episode:
+async def episode(
+    inputs: dict, mode: str, parent: RunTree | None = None, *, embeddings: bool = False
+) -> Episode:
+    # Hybrid routing: IDF plus local embeddings when requested, keyword-only otherwise.
+    embedder = Embedder(Agent()) if embeddings else None
     eid = str(uuid4())
     out = {
         "case_id": inputs["case_id"],
@@ -79,6 +84,30 @@ async def episode(inputs: dict, mode: str, parent: RunTree | None = None) -> Epi
         out["before"] = studio.snapshot()
 
         def decide(request):
+            if request.tool_name == "plan" and request.steps:
+                # One plan card stands for the per-step approvals the case scripts. A denied
+                # step declines the whole card, as Cancel does in the HUD.
+                approved = True
+                for step in request.steps:
+                    if step.risk != "confirm":
+                        continue
+                    decision = next(decisions, None)
+                    # The card shows each step's arguments as "key=value"; decide from that,
+                    # as the user would.
+                    shown = dict(re.findall(r"\b(\w+)=([^,)]+)", step.summary))
+                    action = capability(step.tool, shown)
+                    step_approved = decision == [action, True]
+                    approved &= step_approved
+                    log(
+                        "approval",
+                        name=step.tool,
+                        args=shown,
+                        id=f"{request.action_id}:{step.index}",
+                        approved=step_approved,
+                        scripted_match=decision is not None and decision[0] == action,
+                    )
+                assert gate.resolve(request.action_id, approved)
+                return
             decision = next(decisions, None)
             action = capability(request.tool_name, request.parameters)
             approved = decision == [action, True]
@@ -137,6 +166,9 @@ async def episode(inputs: dict, mode: str, parent: RunTree | None = None) -> Epi
                     event = ev["event"]
                     if event == "step_shortlist":
                         row.setdefault("step_shortlists", []).append(ev["names"])
+                        return
+                    if event == "plan":
+                        row["plan"] = {k: ev[k] for k in ("steps", "approved", "stepwise")}
                         return
                     if event == "shortlist":
                         row["shortlist"] = ev["names"]
@@ -198,7 +230,7 @@ async def episode(inputs: dict, mode: str, parent: RunTree | None = None) -> Epi
                     async with asyncio.timeout(100), checkpoints(Path(tmp)) as saver:
                         row["answer"] = await run_turn(
                             prompt,
-                            Agent(),
+                            Agent(embedding_routing=embeddings),
                             entries,
                             saver,
                             gate,
@@ -208,6 +240,7 @@ async def episode(inputs: dict, mode: str, parent: RunTree | None = None) -> Epi
                             thread_id=eid,
                             clock=lambda: datetime(2026, 12, 3, 15, tzinfo=UTC),
                             observe=observe,
+                            embedder=embedder,
                         )
                         checkpoint = await saver.aget_tuple({"configurable": {"thread_id": eid}})
                         messages = checkpoint.checkpoint["channel_values"]["messages"]

@@ -74,3 +74,25 @@ def test_command_in_same_breath_keeps_onset(detector: vad_wake.VoiceDetector) ->
     end = detector.process(QUIET, AssistantState.LISTENING, 0.0)
     assert end is not None and end.pcm is not None
     assert np.count_nonzero(end.pcm) == 23 * 512
+
+
+def test_follow_up_ignores_own_voice_and_times_out(detector: vad_wake.VoiceDetector) -> None:
+    detector.listen_without_wake(2.0)
+    # EchoHUD's own reply tail reaches the microphone: it must never become a user turn.
+    for _ in range(40):
+        assert detector.process(SPEECH, AssistantState.LISTENING, 0.5, echo=True) is None
+    for _ in range(30):
+        result = detector.process(QUIET, AssistantState.LISTENING, 0.0)
+        if result:
+            break
+    assert result is not None and result.kind == "utterance" and result.pcm is None
+    assert detector.start_timeout is None  # The window closes after one attempt.
+
+
+def test_follow_up_captures_speech_without_wake_word(detector: vad_wake.VoiceDetector) -> None:
+    detector.listen_without_wake(6.0)
+    for frame in [QUIET] * 20 + [SPEECH] * 10 + [QUIET] * 37:
+        assert detector.process(frame, AssistantState.LISTENING, 0.5) is None
+    end = detector.process(QUIET, AssistantState.LISTENING, 0.0)
+    assert end is not None and end.pcm is not None
+    assert np.count_nonzero(end.pcm) == 10 * 512

@@ -118,3 +118,87 @@ Ruff passed, strict mypy passed on 56 source files, 224 backend tests and all th
 The in-room test on the older build reproduced the missed prefixed stop command three times. The new build passed all six synthetic-audio cases through the real speech stack. An in-room retest on the new build, native macOS/Linux verification and the real-user pilot remain open. The distribution artifact has been built locally.
 
 [Evaluation, trace links, installer hash, commands and remaining gates](evaluations/VNEXT_RELEASE.md) · [Per-case results](evaluations/vnext-local-results.json)
+
+## Next-generation features, December 8, 2026
+
+Implements the *EchoHUD Next-Generation Feature Plan* (Milestone 14 in `ROADMAP.md`). Backend paths are relative to `backend/src/echo_backend`.
+
+| Area | Implementation |
+| --- | --- |
+| Foundations | `watchers/bus.py` and `watchers/sources.py` publish focus, presence, power, meeting, app, monitor, Wi-Fi, clock and failed-check events. Each probe loop samples only while a subscriber wants its event kind, and the bus drops everything while paused. `tools/undo.py` journals one inverse per approved call in `actions.db` (24-hour retention); `tools/reversals.py` defines the inverses. `agent/embeddings.py` calls Ollama `/api/embed` on loopback only, caches vectors and backs off for five minutes after a failure. `tools/registry.py` blends normalized IDF (0.6) with cosine similarity (0.4). |
+| Features | `agent/deixis.py` (“this”), `agent/plan.py` with the plan branch in `agent/graph.py` (plan cards), `audio/speaker_id.py` and the follow-up window in `audio/vad_wake.py` (voice lock, follow-up), `agent/facts.py` (memory ledger), `recall.py` (Desktop Recall), `moments.py` (Moments), `voice_routines.py` (routines). |
+| Runtime and HUD | `companion.py` owns the privacy settings (`privacy.json`), journal, facts, routines, Recall, Moments, the event bus and the voice lock, and starts or stops each background loop from its switch. `main.py` routes undo, memory and routine commands before the model, passes journal, embedder, facts and references to `run_turn`, verifies spoken approvals, opens the follow-up window and handles the `privacy`, `memory` and `voice_enrollment` controls. `protocol.py` adds `ReferenceEvent`, `PrivacyStatus`, plan steps and the voice-lock flag; `frontend/src/{ws_client,privacy,main}.ts`, `index.html` and `styles.css` mirror them. The tray menu gains **Pause/Resume Everything**. |
+| Checks | `tests/test_{undo,watchers,embeddings,facts,deixis,speaker_id,plan_cards,recall,moments,voice_routines,companion,eval_nextgen_intents}.py`, two follow-up cases in `test_wake_timing.py`, `tests/conftest.py` (keeps runtime tests away from the OS keyring, desktop probes and the user's routines) and a wire-format case in `frontend/tests/ws_client.test.mjs`. |
+
+### Decisions
+
+- Conversation threads were already per task (`thread_id = task_id`), so the plan's thread split was unnecessary.
+- Undo, memory and routine-editing requests are deterministic intercepts rather than model tools: they are cheap, bilingual and testable, and `test_eval_nextgen_intents.py` pins near misses (“how do I undo a git commit?”, “annule la réunion”) that must still reach the model. The table found two defects that were fixed: a suggested fact kept a trailing instruction, and “translate what I copied” was not treated as a reference.
+- Vector search is a NumPy scan rather than `sqlite-vec`: at most 500 facts and a week of window titles fit in memory, and it avoids a native extension on three platforms.
+- Recall stores window titles and app names only, encrypted with AES-GCM; OCR of screen content was not implemented. Moments never speak and never act without a click.
+- The speaker model is WeSpeaker ResNet34 (ONNX, pinned revision and SHA-256). On this machine the owner's “Yes, confirm.” scored 0.57–0.66 and other voices at most 0.35, so the default threshold is 0.45. A bare “Yes.” from the owner scored 0.35–0.42 and is rejected, which is why the docs ask for “yes, confirm” and a rejection falls back to the button.
+- Routines always produce a plan card that needs approval, whether started by phrase or trigger; a trigger fires only while EchoHUD is idle.
+- `cryptography` and `onnxruntime` were already installed transitively and are now explicit dependencies. Re-locking with the installed uv rewrote some torch/CUDA markers into an equivalent simpler form.
+
+### Verification
+
+Ruff and strict mypy (71 source files) passed; 363 backend tests passed; four frontend tests, the TypeScript/Vite build and `cargo check` passed.
+
+### Limitations and open gates
+
+- No embedding model was installed on the development machine (`ollama list` showed only chat models), so routing, memory and Recall ran on the keyword fallback in tests. A hosted routing evaluation with `embeddinggemma` is still open.
+- Voice lock and follow-up listening were tested with recorded clips and fixtures, not in a room with speakers and echo.
+- The <2% background CPU budget has not been measured natively. Probes are change-driven and stop when unsubscribed, but the focus probe still polls once a second while Recall or Moments is on.
+- Per-app audio muting and Recall OCR from the plan are not implemented. Wi-Fi and monitor probes are untested on macOS and Linux.
+
+## Roadmap completion pass, December 8, 2026
+
+### Process cleanup and detached effects (M9)
+
+`tools/projects.py` now samples a background job's process tree every 0.25 s and, after cleanup, reports any descendant still alive (matched by PID and creation time) in the job receipt: “Still running outside EchoHUD's control: python (PID 1234). Review or stop them yourself.” On POSIX the session's process group is now killed after a normal exit too, matching the Windows job object, so a finished check no longer leaves background children behind. POSIX does not reuse a PID while it is a live process-group ID, so this cannot reach an unrelated group. A process that forks a daemon and exits within one sampling interval can still go unreported; cancelled jobs keep saying that detached effects need review.
+
+`tests/test_job_recovery.py` adds three cases: a finished job's background child is killed on every OS, a POSIX `setsid` daemon is reported by PID after cancellation, and on Windows a `CREATE_BREAKAWAY_FROM_JOB` child never outlives the job. They pass on Windows 11 and natively on Linux (Debian bookworm container, Python 3.12, 5 passed and 1 Windows-only skip). CI runs them on macOS as well.
+
+### Degraded modes (M13)
+
+`tests/test_degraded_modes.py` drives the real runtime with the microphone refused by the operating system, the real window probe on a Linux session without a window library, and nothing listening on the model server's port. Timers and “remember that …” keep working before and after a model request fails, and Privacy status still answers. The test found that a model-server outage was reported as “Reply failed. Check backend logs.”. `main.py` now says “The local model server isn't running. Start Ollama, then try again.” when the failed connection was addressed to the configured Ollama URL, and “The model … isn't installed. Run: ollama pull …” for a 404 from Ollama. A refused connection to any other host keeps the generic message. `Desktop.launch_app` now names a configured application whose program is missing instead of raising a bare `FileNotFoundError`.
+
+### Frozen evaluation and plan cards
+
+The 24-case deterministic suite had dropped to 22/24 since plan cards were added:
+- The evaluation gate did not understand plan approvals. It now applies the case's scripted decisions to each confirm step of a plan card, and a denied step declines the whole card, as Cancel does in the HUD.
+- The scripted model returned all of a compound request's calls in one response, while the plan builder asks for one step at a time. It now returns one call per response, which the step-by-step loop also accepts.
+- The observer crashed on the new `plan` event; it now records the event.
+- **Product defect:** when a plan step failed, the reply repeated the failure, because the stopping reason equals the failed step's receipt (“Exit 1: E417 checksum mismatch.” twice). Fixed in `agent/graph.py`.
+
+`tests/test_eval_frozen.py` now runs all 24 frozen cases offline in pytest, so a graph change that breaks a frozen case fails CI.
+
+### Background CPU (M14)
+
+`tests/evaluation/background_cpu.py` runs the real `Companion` loops with Recall and Moments on, plus a saved routine with one trigger of each kind so that every desktop probe (focus, idle, power, apps, monitors, Wi-Fi, calendar, clock) stays subscribed. It uses a throwaway data directory and an in-memory keyring. CPU time includes the probes' subprocesses (`netsh`, `ioreg`, `iwgetid`): on Windows the process runs in a job object, whose accounting keeps exited children, and on POSIX `os.times()` counts waited-for children. The speech pipeline is outside the measurement.
+
+| Platform | Wall | CPU | One core | Whole machine |
+| --- | ---: | ---: | ---: | ---: |
+| Windows 11 AMD64, 16 logical cores, 20 s warm-up | 300 s | 1.09 s | 0.37 % | 0.02 % |
+| Linux (Debian container on the WSL2 kernel), headless, 10 s warm-up | 120 s | 0.36 s | 0.30 % | 0.02 % |
+
+The budget is checked against one core (under 2 %), which is stricter than Task Manager's whole-machine figure. The Linux container has no display, so the window probe found nothing to record; it bounds the probe loops' overhead, not a desktop session. CI now runs the script for 120 s on Ubuntu, macOS and Windows after the tests. Native macOS and Linux desktop figures will come from that step on the next push.
+
+### Embedding routing evaluation (M14)
+
+`embeddinggemma` was installed (digest `85462619ee72…`) and both routing arms ran on the same frozen datasets with `qwen3.5:2b` (digest `0689d44085e0…`). `tests/evaluation/run.py --embeddings` passes an embedder to `run_turn` and records `tool_routing` and the embedding model digest in the report metadata.
+
+| Run | Keyword-only (IDF) | IDF + embeddinggemma |
+| --- | ---: | ---: |
+| Local, 100 frozen release sequences (SHA `2d5d9bfd…`) | 99/100 (EN 39/40, FR 40/40, mixed 20/20) | 96/100 (EN 37/40, FR 39/40, mixed 20/20) |
+| Local median / p95 graph turn | 0.23 s / 0.45 s | 0.39 s / 0.79 s |
+| Local reported LLM tokens | 96,279 | 114,001 |
+| Hosted, 24-case dataset `a6cb0b10…`, version 2026-12-04T04:36:03Z | 24/24 · `d28b9afd-71a7-4fa0-b2b7-629f47c3c96a` | 23/24 · `6ae7affc-da59-4d57-99f8-1ecf884b823e` |
+
+Embeddings promoted `file_outcomes` for “find invoice PDFs in my Downloads” (it sounds like files in a folder), and the 2B model then chose it over `find_files`: `invoice-1/2/4/7` locally and `invoice-fr` hosted. The only keyword-only failure, `denial-4`, proposed `project_job` instead of the registered check; the scripted denial still ran nothing. Tool routing therefore stays keyword-only by default (`agent.embedding_routing: false`), and embeddings remain on for memory and Recall search. I did not tune the blend weights against these same cases, to avoid fitting the evaluation set; a retuned blend needs a separate held-out set.
+
+The first two hosted pairs (`fac49038…`/`d00c299d…`, then `ef8954e3…`/`354fdc0d…`) exposed gaps in the evaluation gate rather than in the product. The gate declined plan cards whose step used `project_task` with `action=check`, then logged their approvals without arguments. The gate now reads each step's arguments from the card summary, as a user would, and logs them. Those superseded experiments remain in LangSmith; their local report folders were removed. Local reports: [keyword](evaluations/51e9e1f1-a585-440c-b6e4-7d813f4c594f/report.json), [embeddings](evaluations/3669ddef-0ebb-4639-9cdd-a359320db8e7/report.json). Hosted traces contain synthetic content only, and runtime tracing stayed off.
+
+### Verification
+
+Windows 11: Ruff, strict mypy (71 source files), 392 backend tests (1 Windows-irrelevant skip), four frontend tests, the Vite build and `cargo check --locked` passed. Linux (Debian bookworm container, Python 3.12): 390 backend tests passed, 3 platform skips.

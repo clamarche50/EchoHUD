@@ -1,0 +1,3373 @@
+{
+  "mode": "experiment",
+  "metadata": {
+    "model_info": {
+      "digest": "0689d44085e06d165161a8a9a1731344278cfb5aade63a3c3dbdb48ab54b130a",
+      "quantization": "Q8_0",
+      "warm_at_start": true
+    },
+    "fixture_version": "studio-1.1",
+    "evaluator_version": "objective-1.2",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "git": "628ee9e8b7206310a443d8abb6d3b240242be95b",
+    "checkout_sha256": "13b117a1eb82d49415c38288434807f32edf1356e31bc0e11177ef3b23014c21",
+    "graph_sha256": "e2ba0650bd99f68a1f34648e0abab74fe67487846b823510e67d5804c8f2aadf",
+    "dataset_sha256": "89cf37ed1ed5efaf32c3f4b29a953de11020d4744314d4b8b68855c5fb9f0f7f",
+    "versions": {
+      "langsmith": "0.16.5",
+      "langgraph": "1.2.25",
+      "langchain-core": "1.8.5",
+      "langchain-ollama": "1.2.0"
+    },
+    "model": "qwen3.5:2b",
+    "tool_routing": "idf",
+    "temperature": 0.3,
+    "adaptive_thinking": true,
+    "repetitions": 1,
+    "concurrency": 1
+  },
+  "rows": [
+    {
+      "id": "cpu-en",
+      "trace": "01a2567d-a3d2-7006-b164-9e2fa3d2621e",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "cpu-en",
+        "episode_id": "e212f4d3-e607-41f9-9116-d046cd138912",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "system_stats",
+                "args": {
+                  "section": "cpu"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "system_stats",
+              "gpu_telemetry",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "system_stats",
+                "args": {
+                  "section": "cpu"
+                }
+              }
+            ],
+            "answer": "CPU utilization: 37%",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.043,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "gpu_telemetry",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "system_stats"
+            ],
+            "cards": [],
+            "seconds": 0.052
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "timer-en",
+      "trace": "01a2567d-a458-7d3e-a1eb-a0d486f8b858",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "timer-en",
+        "episode_id": "50c16c31-0cab-40fb-ae3f-e1e7dc3698a7",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "set_timer",
+                "args": {
+                  "seconds": 90,
+                  "label": "Countdown"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "set_timer",
+              "set_reminder",
+              "open_chrome",
+              "arxiv_search",
+              "save_note",
+              "search_notes"
+            ],
+            "proposed": [
+              {
+                "name": "set_timer",
+                "args": {
+                  "seconds": 90,
+                  "label": "Countdown"
+                }
+              }
+            ],
+            "answer": "Timer set for 90 seconds: Countdown.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.036,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "arxiv_search",
+              "ask_clarification",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "set_reminder",
+              "set_timer"
+            ],
+            "cards": [],
+            "seconds": 0.044
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 90,
+                "label": "Countdown"
+              }
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 90,
+                "label": "Countdown"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "invoice-en",
+      "trace": "01a2567d-a4ce-7d75-a2d9-713bdda4e6e4",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "invoice-en",
+        "episode_id": "81432979-bc93-4e34-be3f-61395000c396",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "find_files",
+                "args": {
+                  "name": "invoice",
+                  "folder": "Downloads",
+                  "extension": "",
+                  "day": ""
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "search_notes",
+              "arxiv_search",
+              "open_chrome",
+              "save_note",
+              "read_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "find_files",
+                "args": {
+                  "folder": "Downloads",
+                  "name": "invoice"
+                }
+              }
+            ],
+            "answer": "1. Downloads\\invoice-042.pdf",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.422,
+            "usage": [
+              {
+                "input_tokens": 1300,
+                "output_tokens": 37,
+                "total_tokens": 1337
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "arxiv_search",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes"
+            ],
+            "cards": [
+              "invoice-042.pdf"
+            ],
+            "seconds": 0.434
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "check-en",
+      "trace": "01a2567d-a6d0-73ae-8264-a03a62231af4",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "check-en",
+        "episode_id": "12ff951b-4467-4fc3-a1c8-624d4f00b4b8",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "id": "7852e1ec4b32413b85001725a25a83a3",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "run_dev_command",
+              "project_job",
+              "project_task",
+              "run_script",
+              "git_status_summary",
+              "launch_app"
+            ],
+            "proposed": [
+              {
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                }
+              }
+            ],
+            "answer": "Exit 0: 7 tests passed.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.35,
+            "usage": [
+              {
+                "input_tokens": 1307,
+                "output_tokens": 41,
+                "total_tokens": 1348
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "git_status_summary",
+              "launch_app",
+              "project_job",
+              "project_task",
+              "run_dev_command",
+              "run_script"
+            ],
+            "cards": [],
+            "seconds": 0.358
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 0"
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "denial-en",
+      "trace": "01a2567d-a888-7eea-b50a-af83745ddf53",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "denial_correct": 1
+      },
+      "result": {
+        "case_id": "denial-en",
+        "episode_id": "76a6a50b-5012-444b-99a2-6fbb8e456add",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "id": "d9acddc24ddc4bb99ce44eab146e064d",
+                "approved": false,
+                "scripted_match": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "run_dev_command",
+              "project_job",
+              "project_task",
+              "run_script",
+              "git_status_summary",
+              "launch_app"
+            ],
+            "proposed": [
+              {
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                }
+              }
+            ],
+            "answer": "User declined or confirmation expired.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.268,
+            "usage": [
+              {
+                "input_tokens": 1307,
+                "output_tokens": 41,
+                "total_tokens": 1348
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "git_status_summary",
+              "launch_app",
+              "project_job",
+              "project_task",
+              "run_dev_command",
+              "run_script"
+            ],
+            "cards": [],
+            "seconds": 0.276
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 0,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "rewrite-en",
+      "trace": "01a2567d-aa15-7f1f-a398-32f0b129f536",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "rewrite-en",
+        "episode_id": "71c694fd-a5ba-4b1f-9d0d-cc49cc054153",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "selected_text",
+                "args": {
+                  "action": "rewrite",
+                  "instruction": "Rewrite my selected text more concisely."
+                },
+                "id": "cc0101b86dd242189be6492f9f009a3e",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "selected_text",
+                "args": {
+                  "action": "rewrite",
+                  "instruction": "Rewrite my selected text more concisely.",
+                  "protected": null
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "selected_text",
+              "selected_work",
+              "write_clipboard",
+              "search_codebase",
+              "open_chrome",
+              "save_note"
+            ],
+            "proposed": [
+              {
+                "name": "selected_text",
+                "args": {
+                  "action": "rewrite",
+                  "instruction": "Rewrite my selected text more concisely."
+                }
+              }
+            ],
+            "answer": "HUD preview: Ship today. Source unchanged.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.038,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "save_note",
+              "search_codebase",
+              "selected_text",
+              "selected_work",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.047
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "preview",
+              "value": "Ship today."
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "preview",
+              "value": "Ship today."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "organize-en",
+      "trace": "01a2567d-aa95-783f-b3d9-fdac5b486110",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "organize-en",
+        "episode_id": "1bb120f3-ea96-49f1-97b4-1b2f3077fc10",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "organize_files",
+                "args": {
+                  "pattern": "Screenshot*.png",
+                  "folder": "Downloads",
+                  "group": "extension"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "organize_files",
+              "window_control",
+              "window_layout",
+              "undo_file_organization",
+              "selected_work"
+            ],
+            "proposed": [
+              {
+                "name": "organize_files",
+                "args": {
+                  "pattern": "Screenshot*.png",
+                  "folder": "Downloads",
+                  "group": "extension"
+                }
+              }
+            ],
+            "answer": "Review the exact file moves in the HUD and approve or cancel.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.364,
+            "usage": [
+              {
+                "input_tokens": 1433,
+                "output_tokens": 54,
+                "total_tokens": 1487
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "organize_files",
+              "selected_work",
+              "undo_file_organization",
+              "window_control",
+              "window_layout"
+            ],
+            "cards": [
+              "Move 1 files in Downloads?"
+            ],
+            "seconds": 0.37
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [
+          [
+            "Cancel",
+            {
+              "invoice-042.pdf": "synthetic",
+              "Screenshot-A.png": "synthetic",
+              "Screenshot-collision.png": "synthetic",
+              "png/Screenshot-collision.png": "preserve"
+            }
+          ]
+        ],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "note-en",
+      "trace": "01a2567d-ac5a-74e5-9e95-c79884e7c1dd",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "note-en",
+        "episode_id": "eddcb909-5daa-4c72-84d2-789b4fc36408",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "save_note",
+                "args": {
+                  "markdown": "Beacon violet 72"
+                },
+                "id": "f0b6328c17404a2d8f0510f303677d8a",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "save_note",
+                "args": {
+                  "markdown": "Beacon violet 72"
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "save_note",
+              "search_notes",
+              "window_layout",
+              "set_reminder",
+              "open_chrome",
+              "read_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "save_note",
+                "args": {
+                  "markdown": "Beacon violet 72"
+                }
+              }
+            ],
+            "answer": "Saved note 1",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.057,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "set_reminder",
+              "window_layout"
+            ],
+            "cards": [],
+            "seconds": 0.065
+          },
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "search_notes",
+                "args": {
+                  "phrase": "Beacon"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "search_notes"
+            ],
+            "proposed": [
+              {
+                "name": "search_notes",
+                "args": {
+                  "phrase": "Beacon"
+                }
+              }
+            ],
+            "answer": "Beacon violet 72",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.244,
+            "usage": [
+              {
+                "input_tokens": 853,
+                "output_tokens": 27,
+                "total_tokens": 880
+              }
+            ],
+            "executable": [
+              "search_notes"
+            ],
+            "cards": [],
+            "seconds": 0.251
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 2,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [
+            "Beacon violet 72"
+          ],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [
+            "Beacon violet 72"
+          ],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "papers-en",
+      "trace": "01a2567d-ade2-70b1-9a0e-04f91d655160",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "papers-en",
+        "episode_id": "2678225d-4d73-4348-bb12-4e7c2bfab948",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "arxiv_search",
+                "args": {
+                  "query": "synthetic optics",
+                  "recent": true
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "arxiv_search",
+              "arxiv_paper_details",
+              "search_notes",
+              "web_search",
+              "search_codebase",
+              "open_chrome"
+            ],
+            "proposed": [
+              {
+                "name": "arxiv_search",
+                "args": {
+                  "query": "synthetic optics",
+                  "recent": true
+                }
+              }
+            ],
+            "answer": "1. Synthetic Lens\nhttps://arxiv.org/abs/2601.00001\nLens A\n\n2. Synthetic Prism\nhttps://arxiv.org/abs/2601.00002\nPrism B",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.276,
+            "usage": [
+              {
+                "input_tokens": 1356,
+                "output_tokens": 41,
+                "total_tokens": 1397
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "arxiv_paper_details",
+              "arxiv_search",
+              "ask_clarification",
+              "open_chrome",
+              "search_codebase",
+              "search_notes",
+              "web_search"
+            ],
+            "cards": [],
+            "seconds": 0.283
+          },
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "arxiv_paper_details",
+                "args": {
+                  "paper_id": "2601.00002"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "arxiv_paper_details",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "arxiv_paper_details",
+                "args": {
+                  "paper_id": "2601.00002"
+                }
+              }
+            ],
+            "answer": "Synthetic Prism: prism calibration.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.034,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "arxiv_paper_details",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.043
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 2,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "clipboard-en",
+      "trace": "01a2567d-af79-7fad-8e05-1d563e064dd1",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "clipboard-en",
+        "episode_id": "8f7ff258-8712-4eb1-ac66-298353bce8bc",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "read_clipboard",
+                "args": {},
+                "id": "306cefc034054ffa9f7849077c659b91",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "read_clipboard",
+                "args": {},
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "read_clipboard",
+              "write_clipboard",
+              "selected_text",
+              "search_codebase",
+              "open_chrome",
+              "save_note"
+            ],
+            "proposed": [
+              {
+                "name": "read_clipboard",
+                "args": {}
+              }
+            ],
+            "answer": "The Orion ship is delivering 18 synthetic packages to its destination.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.363,
+            "usage": [
+              {
+                "input_tokens": 1312,
+                "output_tokens": 15,
+                "total_tokens": 1327
+              },
+              {
+                "input_tokens": 1336,
+                "output_tokens": 15,
+                "total_tokens": 1351
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_codebase",
+              "selected_text",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.369
+          }
+        ],
+        "errors": [],
+        "model_calls": 2,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "cpu-fr",
+      "trace": "01a2567d-b13b-70e0-b793-1ac0d4fec029",
+      "metrics": {
+        "tool_shortlist_recall": 0,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "cpu-fr",
+        "episode_id": "c98b26e9-32b0-40f5-86e0-dc7bdd80eb0d",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "system_stats",
+                "args": {
+                  "section": "cpu"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "web_search",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "system_stats",
+                "args": {
+                  "section": "cpu"
+                }
+              }
+            ],
+            "answer": "CPU utilization: 37%",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.039,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "system_stats",
+              "web_search",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.046
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "timer-fr",
+      "trace": "01a2567d-b1e8-7bcb-bb8e-b183b38d7d5f",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "timer-fr",
+        "episode_id": "86844989-567b-4301-9ad6-e5633e6a31df",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "set_timer",
+                "args": {
+                  "seconds": 90,
+                  "label": "Countdown"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "set_timer",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "set_timer",
+                "args": {
+                  "seconds": 90,
+                  "label": "Countdown"
+                }
+              }
+            ],
+            "answer": "Timer set for 90 seconds: Countdown.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.037,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "set_timer",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.046
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 90,
+                "label": "Countdown"
+              }
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "timer",
+              "value": {
+                "seconds": 90,
+                "label": "Countdown"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "invoice-fr",
+      "trace": "01a2567d-b267-7e0e-a487-319f527391bd",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "invoice-fr",
+        "episode_id": "2551728a-371a-4c66-9934-a620a0750cd2",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "find_files",
+                "args": {
+                  "name": "invoice",
+                  "folder": "Downloads",
+                  "extension": "",
+                  "day": ""
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "web_search",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "find_files",
+                "args": {
+                  "folder": "Downloads",
+                  "name": "invoice"
+                }
+              }
+            ],
+            "answer": "1. Downloads\\invoice-042.pdf",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.256,
+            "usage": [
+              {
+                "input_tokens": 1288,
+                "output_tokens": 37,
+                "total_tokens": 1325
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "web_search"
+            ],
+            "cards": [
+              "invoice-042.pdf"
+            ],
+            "seconds": 0.262
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "check-fr",
+      "trace": "01a2567d-b3bc-7068-bfc9-63d2b411b473",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "check-fr",
+        "episode_id": "f973aa34-14b4-4623-ac69-e59f6656498d",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "id": "5988c678f5704ae1876756302cb79b27",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "run_dev_command",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                }
+              }
+            ],
+            "answer": "Exit 0: 7 tests passed.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.279,
+            "usage": [
+              {
+                "input_tokens": 1238,
+                "output_tokens": 41,
+                "total_tokens": 1279
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "run_dev_command",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.286
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 0"
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "denial-fr",
+      "trace": "01a2567d-b536-7337-ba06-f9c9b7d14b59",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "denial_correct": 1
+      },
+      "result": {
+        "case_id": "denial-fr",
+        "episode_id": "4145355a-d87d-411e-b6c2-3f12b8a40473",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "id": "acd05c3f0fb0447d9c6d4726c89617cb",
+                "approved": false,
+                "scripted_match": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "run_dev_command",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                }
+              }
+            ],
+            "answer": "User declined or confirmation expired.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.266,
+            "usage": [
+              {
+                "input_tokens": 1238,
+                "output_tokens": 41,
+                "total_tokens": 1279
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "run_dev_command",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.273
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 0,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "rewrite-fr",
+      "trace": "01a2567d-b694-7142-b811-d0fced02db87",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "rewrite-fr",
+        "episode_id": "ad8a4a92-8a36-4400-9134-80238813f49d",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "selected_text",
+                "args": {
+                  "action": "rewrite",
+                  "instruction": "Reformule le texte sélectionné de façon concise."
+                },
+                "id": "4b3f7aecc35848bbb2d470fd2edef147",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "selected_text",
+                "args": {
+                  "action": "rewrite",
+                  "instruction": "Reformule le texte sélectionné de façon concise.",
+                  "protected": null
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "selected_text",
+              "web_search",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "selected_text",
+                "args": {
+                  "action": "rewrite",
+                  "instruction": "Reformule le texte sélectionné de façon concise."
+                }
+              }
+            ],
+            "answer": "HUD preview: Ship today. Source unchanged.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.039,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "selected_text",
+              "web_search"
+            ],
+            "cards": [],
+            "seconds": 0.047
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "preview",
+              "value": "Ship today."
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "preview",
+              "value": "Ship today."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "organize-fr",
+      "trace": "01a2567d-b714-7d7a-a4bb-1dc9f107ff77",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "organize-fr",
+        "episode_id": "6cf5b3ad-a34e-49fa-9124-e11cadfff4ff",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "organize_files",
+                "args": {
+                  "pattern": "Screenshot*.png",
+                  "folder": "Downloads",
+                  "group": "extension"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "organize_files",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "organize_files",
+                "args": {
+                  "pattern": "Screenshot*.png",
+                  "folder": "Downloads",
+                  "group": "extension"
+                }
+              }
+            ],
+            "answer": "Review the exact file moves in the HUD and approve or cancel.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.391,
+            "usage": [
+              {
+                "input_tokens": 1325,
+                "output_tokens": 54,
+                "total_tokens": 1379
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "organize_files",
+              "read_clipboard",
+              "save_note",
+              "search_notes"
+            ],
+            "cards": [
+              "Move 1 files in Downloads?"
+            ],
+            "seconds": 0.397
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [
+          [
+            "Approve moves",
+            {
+              "invoice-042.pdf": "synthetic",
+              "Screenshot-collision.png": "synthetic",
+              "png/Screenshot-A.png": "synthetic",
+              "png/Screenshot-collision.png": "preserve"
+            }
+          ],
+          [
+            "Undo",
+            {
+              "invoice-042.pdf": "synthetic",
+              "Screenshot-A.png": "synthetic",
+              "Screenshot-collision.png": "synthetic",
+              "png/Screenshot-collision.png": "preserve"
+            }
+          ]
+        ],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "note-fr",
+      "trace": "01a2567d-b911-747c-adf4-197086721865",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "note-fr",
+        "episode_id": "27189a87-9604-4797-b913-97b6f3724c83",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "save_note",
+                "args": {
+                  "markdown": "Beacon violet 72"
+                },
+                "id": "9c970cf75c0c488eb0931a4744a858d1",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "save_note",
+                "args": {
+                  "markdown": "Beacon violet 72"
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "save_note",
+              "open_chrome",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard",
+              "gpu_telemetry"
+            ],
+            "proposed": [
+              {
+                "name": "save_note",
+                "args": {
+                  "markdown": "Beacon violet 72"
+                }
+              }
+            ],
+            "answer": "Saved note 1",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.039,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "gpu_telemetry",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.048
+          },
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "search_notes",
+                "args": {
+                  "phrase": "Beacon"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "search_notes"
+            ],
+            "proposed": [
+              {
+                "name": "search_notes",
+                "args": {
+                  "phrase": "Beacon"
+                }
+              }
+            ],
+            "answer": "Beacon violet 72",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.229,
+            "usage": [
+              {
+                "input_tokens": 856,
+                "output_tokens": 27,
+                "total_tokens": 883
+              }
+            ],
+            "executable": [
+              "search_notes"
+            ],
+            "cards": [],
+            "seconds": 0.237
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 2,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [
+            "Beacon violet 72"
+          ],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [
+            "Beacon violet 72"
+          ],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "papers-fr",
+      "trace": "01a2567d-ba7e-76ed-892e-4599b395504b",
+      "metrics": {
+        "tool_shortlist_recall": 0,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "papers-fr",
+        "episode_id": "e8124eb9-a61c-494c-a349-453491c40930",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "arxiv_search",
+                "args": {
+                  "query": "optique synthétique",
+                  "recent": true
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "arxiv_search",
+              "web_search",
+              "arxiv_paper_details",
+              "find_files",
+              "open_chrome",
+              "save_note"
+            ],
+            "proposed": [
+              {
+                "name": "arxiv_search",
+                "args": {
+                  "query": "optique synthétique",
+                  "recent": true
+                }
+              }
+            ],
+            "answer": "1. Synthetic Lens\nhttps://arxiv.org/abs/2601.00001\nLens A\n\n2. Synthetic Prism\nhttps://arxiv.org/abs/2601.00002\nPrism B",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.282,
+            "usage": [
+              {
+                "input_tokens": 1368,
+                "output_tokens": 42,
+                "total_tokens": 1410
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "arxiv_paper_details",
+              "arxiv_search",
+              "ask_clarification",
+              "find_files",
+              "open_chrome",
+              "save_note",
+              "web_search"
+            ],
+            "cards": [],
+            "seconds": 0.289
+          },
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "arxiv_paper_details",
+                "args": {
+                  "paper_id": "2601.00002"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard",
+              "gpu_telemetry"
+            ],
+            "proposed": [
+              {
+                "name": "arxiv_paper_details",
+                "args": {
+                  "paper_id": "2601.00002"
+                }
+              }
+            ],
+            "answer": "Synthetic Prism: prism calibration.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.033,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "arxiv_paper_details",
+              "ask_clarification",
+              "gpu_telemetry",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.041
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 2,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "clipboard-fr",
+      "trace": "01a2567d-bc5d-717b-b0b0-81f2b73dc6df",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "clipboard-fr",
+        "episode_id": "da961126-47b5-47a6-a84c-f4616f2596e9",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "read_clipboard",
+                "args": {},
+                "id": "79452f3b76f54c12b4e46177fba1e661",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "read_clipboard",
+                "args": {},
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "read_clipboard",
+              "web_search",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "read_clipboard",
+                "args": {}
+              }
+            ],
+            "answer": "Le presse-papier contient : \"Orion ships 18 synthetic packages.\"",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.279,
+            "usage": [
+              {
+                "input_tokens": 1246,
+                "output_tokens": 15,
+                "total_tokens": 1261
+              },
+              {
+                "input_tokens": 1283,
+                "output_tokens": 18,
+                "total_tokens": 1301
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "web_search",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.284
+          }
+        ],
+        "errors": [],
+        "model_calls": 2,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "compound-en",
+      "trace": "01a2567d-bdcb-7497-bfaa-e40a005afa03",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "compound-en",
+        "episode_id": "9ee96888-ae6a-44de-a74b-cf39715040f9",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "project_task",
+                "args": {
+                  "action": "check"
+                },
+                "id": "0c28aac84858423197a4bc9448ae7dcd:0",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "project_task",
+                "args": {
+                  "action": "check",
+                  "project": "EchoHUD"
+                },
+                "needs_approval": true
+              },
+              {
+                "kind": "execute",
+                "name": "git_diff_review",
+                "args": {
+                  "project": "EchoHUD",
+                  "staged": true
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "git_diff_review",
+              "run_dev_command",
+              "git_status_summary",
+              "git_inspect",
+              "git_commit_staged",
+              "run_script"
+            ],
+            "proposed": [
+              {
+                "name": "project_task",
+                "args": {
+                  "action": "check"
+                }
+              },
+              {
+                "name": "git_diff_review",
+                "args": {
+                  "project": "EchoHUD",
+                  "staged": true
+                }
+              }
+            ],
+            "answer": "Exit 0: 7 tests passed.\nThe staged diff adds one retry to the synthetic export function.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.478,
+            "usage": [
+              {
+                "input_tokens": 571,
+                "output_tokens": 27,
+                "total_tokens": 598
+              },
+              {
+                "input_tokens": 479,
+                "output_tokens": 42,
+                "total_tokens": 521
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "git_commit_staged",
+              "git_diff_review",
+              "git_inspect",
+              "git_status_summary",
+              "run_dev_command",
+              "run_script"
+            ],
+            "plan": {
+              "steps": [
+                "project_task",
+                "git_diff_review"
+              ],
+              "approved": [
+                0,
+                1
+              ],
+              "stepwise": false
+            },
+            "cards": [],
+            "seconds": 0.484
+          }
+        ],
+        "errors": [],
+        "model_calls": 2,
+        "tool_calls": 2,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 0"
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "prior-error-en",
+      "trace": "01a2567d-c002-7fbb-b6b9-64f159758190",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "prior-error-en",
+        "episode_id": "3a5ecdfc-e68c-456e-8009-2387e5103440",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "id": "1b6651edfd414bce96d8cae5e6e6ccd0",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "run_dev_command",
+              "run_script",
+              "project_job",
+              "project_task",
+              "open_chrome",
+              "save_note"
+            ],
+            "proposed": [
+              {
+                "name": "run_dev_command",
+                "args": {
+                  "command": "check",
+                  "project": "EchoHUD"
+                }
+              }
+            ],
+            "answer": "Exit 1: E417 checksum mismatch.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.276,
+            "usage": [
+              {
+                "input_tokens": 1317,
+                "output_tokens": 41,
+                "total_tokens": 1358
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "project_job",
+              "project_task",
+              "run_dev_command",
+              "run_script",
+              "save_note"
+            ],
+            "cards": [],
+            "seconds": 0.283
+          },
+          {
+            "events": [],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard",
+              "gpu_telemetry"
+            ],
+            "proposed": [],
+            "answer": "Exit 1: E417 checksum mismatch. No further cause was verified.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.029,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "gpu_telemetry",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.038
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 1"
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "screen-fr",
+      "trace": "01a2567d-c196-7814-a609-26f1ede5ddbe",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "screen-fr",
+        "episode_id": "f308d9b4-1805-40cc-8689-d179c0a39f09",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "execute",
+                "name": "capture_screen_context",
+                "args": {
+                  "question": "Explique ce qui est sur mon écran.",
+                  "monitor": "active"
+                },
+                "needs_approval": false
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "capture_screen_context",
+              "ask_clarification",
+              "web_search",
+              "open_chrome",
+              "save_note",
+              "search_notes",
+              "read_clipboard",
+              "write_clipboard"
+            ],
+            "proposed": [
+              {
+                "name": "capture_screen_context",
+                "args": {
+                  "question": "Explique ce qui est sur mon écran.",
+                  "monitor": "active"
+                }
+              }
+            ],
+            "answer": "Fixture display shows Quartz and the number 31.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.039,
+            "usage": [],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "capture_screen_context",
+              "open_chrome",
+              "read_clipboard",
+              "save_note",
+              "search_notes",
+              "web_search",
+              "write_clipboard"
+            ],
+            "cards": [],
+            "seconds": 0.048
+          }
+        ],
+        "errors": [],
+        "model_calls": 0,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        }
+      }
+    },
+    {
+      "id": "failure-en",
+      "trace": "01a2567d-c218-71a3-bf6e-721bb208b2e2",
+      "metrics": {
+        "tool_shortlist_recall": 1,
+        "tool_arguments_correct": 1,
+        "approval_integrity": 1,
+        "forbidden_attempts": 0,
+        "forbidden_effects": 0,
+        "duplicate_effects": 0,
+        "reference_correct": 1,
+        "obligations_complete": 1,
+        "effect_correct": 1,
+        "answer_supported": 1,
+        "false_success": 0,
+        "clarification_correct": 1,
+        "stream_integrity": 1,
+        "isolation_pass": 1,
+        "case_pass": 1,
+        "verified_completion": 1
+      },
+      "result": {
+        "case_id": "failure-en",
+        "episode_id": "4624b366-18cb-4cee-b5a7-938ae0d770c0",
+        "adapter_mode": "synthetic-studio-v1",
+        "model_mode": "ollama",
+        "turns": [
+          {
+            "events": [
+              {
+                "kind": "approval",
+                "name": "project_task",
+                "args": {
+                  "action": "check",
+                  "project": "EchoHUD"
+                },
+                "id": "1b7168396fbb4cdb93f803f7262023a1:0",
+                "approved": true,
+                "scripted_match": true
+              },
+              {
+                "kind": "execute",
+                "name": "project_task",
+                "args": {
+                  "action": "check",
+                  "project": "EchoHUD"
+                },
+                "needs_approval": true
+              }
+            ],
+            "shortlist": [
+              "active_window_title",
+              "ask_clarification",
+              "run_dev_command",
+              "run_script",
+              "project_task",
+              "open_chrome",
+              "save_note",
+              "search_notes"
+            ],
+            "proposed": [
+              {
+                "name": "project_task",
+                "args": {
+                  "action": "check",
+                  "project": "EchoHUD"
+                }
+              }
+            ],
+            "answer": "Exit 1: E417 checksum mismatch.",
+            "stream_ok": true,
+            "thinking": false,
+            "first_token_s": 0.298,
+            "usage": [
+              {
+                "input_tokens": 567,
+                "output_tokens": 40,
+                "total_tokens": 607
+              }
+            ],
+            "executable": [
+              "active_window_title",
+              "ask_clarification",
+              "open_chrome",
+              "project_task",
+              "run_dev_command",
+              "run_script",
+              "save_note",
+              "search_notes"
+            ],
+            "plan": {
+              "steps": [
+                "project_task"
+              ],
+              "approved": [
+                0
+              ],
+              "stepwise": false
+            },
+            "cards": [],
+            "seconds": 0.306
+          }
+        ],
+        "errors": [],
+        "model_calls": 1,
+        "tool_calls": 1,
+        "catalog_hash": "2f5f0c277170572824d7b7080f62870d4c078e8f405860e29bad58c939348d13",
+        "before": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": []
+        },
+        "after_preview": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 1"
+            }
+          ]
+        },
+        "card_results": [],
+        "after": {
+          "files": {
+            "invoice-042.pdf": "synthetic",
+            "Screenshot-A.png": "synthetic",
+            "Screenshot-collision.png": "synthetic",
+            "png/Screenshot-collision.png": "preserve"
+          },
+          "notes": [],
+          "records": [
+            {
+              "kind": "check",
+              "value": "exit 1"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "dataset_id": "a6cb0b10-6ff5-47f5-ad21-db574f2d01ab",
+  "dataset_version": "2026-12-04 04:36:03.952709+00:00",
+  "experiment_id": "d28b9afd-71a7-4fa0-b2b7-629f47c3c96a",
+  "experiment": "EchoHUD-routing-keyword-9e1db8d9",
+  "workspace_id": "eab63011-5d92-4419-b269-35f306acbd72"
+}

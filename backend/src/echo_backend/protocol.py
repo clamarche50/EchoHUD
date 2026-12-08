@@ -92,6 +92,16 @@ class AudioControlState(BaseModel):
     playback: Literal["quiet", "playing", "stopped"]
 
 
+class PlanStep(BaseModel):
+    """One step of a plan card. Clients that predate plans ignore the list."""
+
+    index: int = Field(ge=0)
+    tool: str
+    summary: str = Field(max_length=300)
+    risk: Literal["safe", "confirm"]
+    undoable: bool
+
+
 class ConfirmationEvent(BaseModel):
     type: Literal["confirmation_request"] = "confirmation_request"
     risk: Literal["confirm"] = "confirm"
@@ -100,6 +110,9 @@ class ConfirmationEvent(BaseModel):
     tool_name: str
     summary: str
     attendees: list[str] | None = None
+    steps: list[PlanStep] | None = None
+    # With voice lock on, a spoken approval must come from the enrolled owner.
+    voice_lock: bool = False
 
 
 class Contact(BaseModel):
@@ -226,8 +239,45 @@ class ControlCommand(BaseModel):
         "calendar_account",
         "meeting_contacts",
         "meeting_guests",
+        "privacy",
+        "memory",
+        "voice_enrollment",
     ]
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class ReferenceEvent(BaseModel):
+    """What "this" resolved to for the current turn, shown as a "Using: …" chip."""
+
+    type: Literal["reference"] = "reference"
+    kind: Literal["selection", "card", "pointer", "clipboard", "window"]
+    label: str = Field(max_length=200)
+
+
+class FactItem(BaseModel):
+    fact_id: str
+    text: str
+    source: str = ""
+    created: float
+
+
+class PrivacyStatus(BaseModel):
+    """Per-feature privacy switches and the user's remembered facts and routines."""
+
+    type: Literal["privacy"] = "privacy"
+    paused: bool = False
+    recall: bool = False
+    recall_days: int = 7
+    moments: bool = True
+    suggest_facts: bool = True
+    follow_up: bool = True
+    owner_lock: bool = False
+    enrolled: bool = False
+    enrolling: bool = False
+    enrolment_script: str = ""
+    facts: list[FactItem] = Field(default_factory=list)
+    routines: list[str] = Field(default_factory=list)
+    detail: str = ""
 
 
 ServerEvent = (
@@ -243,4 +293,6 @@ ServerEvent = (
     | AudioControlState
     | WorkspaceSnapshot
     | WorkspaceAck
+    | ReferenceEvent
+    | PrivacyStatus
 )

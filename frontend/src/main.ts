@@ -1,7 +1,8 @@
 import {documentControls} from "./task_work";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Client, type AudioControls, type CardEvent, type Contact } from "./ws_client";
+import { Client, type AudioControls, type CardEvent, type Contact, type PlanStep } from "./ws_client";
+import { privacyControls } from "./privacy";
 import { runtimePhase, Visualizer } from "./visualizer";
 import { ActivityTicker } from "./activity_ticker";
 import { WorkspaceView } from "./workspace";
@@ -40,6 +41,39 @@ function workspaceCommand(operation: string, values: Record<string, unknown>): s
     command_id: id, ...values})) { requests.add(id); return id; }
 }
 const documents = documentControls(workspaceCommand);
+const privacy = privacyControls(el, (action, payload) => client.send(action, payload));
+const reference = el("#reference"), plan = el("#plan"), planList = el("#plan-steps");
+const stepwise = el<HTMLInputElement>("#plan-stepwise");
+let planSteps: PlanStep[] = [];
+function renderPlan(steps: PlanStep[] | null | undefined): void {
+  planSteps = steps ?? [];
+  plan.hidden = planSteps.length === 0;
+  stepwise.checked = false;
+  planList.replaceChildren(...planSteps.map(step => {
+    const row = document.createElement("li"), label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = true;
+    box.dataset.index = String(step.index);
+    box.setAttribute("aria-label", "Include step " + (step.index + 1));
+    const text = document.createElement("span");
+    text.textContent = (step.index + 1) + ". " + step.summary;
+    const notes = [step.risk === "confirm" ? "needs approval" : "", step.undoable ? "" : "not undoable"]
+      .filter(Boolean);
+    label.append(box, text);
+    if (notes.length) {
+      const small = document.createElement("small");
+      small.textContent = " · " + notes.join(" · ");
+      text.append(small);
+    }
+    row.append(label);
+    return row;
+  }));
+}
+function chosenSteps(): number[] {
+  return Array.from(planList.querySelectorAll<HTMLInputElement>("input[type=checkbox]"))
+    .filter(box => box.checked).map(box => Number(box.dataset.index));
+}
 const bookmarks = bookmarkControls(el, workspaceCommand);
 const groceryStatus = el("#grocery-status");
 const groceryItems = el<HTMLTextAreaElement>("#grocery-items");
@@ -268,6 +302,7 @@ function showCard(event: CardEvent): void {
 function settings(): void {
   if (!dialog.open) dialog.showModal();
   client.send("calendar_account", {action: "status"});
+  privacy.refresh();
   resize();
 }
 let audio: AudioControls | undefined;
@@ -306,6 +341,7 @@ const client = new Client(
       backendWasOnline = true;
       controls(true);
       if (dialog.open) client.send("calendar_account", {action: "status"});
+      privacy.refresh();
     }
     switch (event.type) {
       case "workspace_snapshot": {
@@ -360,6 +396,15 @@ const client = new Client(
       case "card":
         showCard(event);
         break;
+      case "privacy":
+        privacy.render(event);
+        resize();
+        break;
+      case "reference":
+        reference.textContent = "Using: " + event.label;
+        reference.title = event.label;
+        reference.hidden = false;
+        break;
       case "state":
         if (event.state === "LISTENING" && !event.muted && !listening && isTauri()) {
           void invoke("set_hud_visible", { visible: true });
@@ -406,7 +451,7 @@ const client = new Client(
         visualizer.spectrum(event.source, event.bands, event.rms);
         break;
       case "transcript":
-        if (event.role === "user") keepCollapsed = false;
+        if (event.role === "user") { keepCollapsed = false; reference.hidden = true; }
         el("#transcript-heading").textContent = event.role === "user" ? "You said" : "Response";
         el("#transcript").textContent = event.text;
         if (event.role === "assistant" && !keepCollapsed && !pending && !dialog.open) {
@@ -444,6 +489,8 @@ const client = new Client(
         el("#approve").textContent = event.tool_name === "stop_response" ? "Stop" : "Approve";
         el("#deny").textContent = event.tool_name === "stop_response" ? "Keep speaking" : "Cancel";
         el("#summary").textContent = event.summary;
+        renderPlan(event.steps);
+        el("#voice-lock-note").hidden = !event.voice_lock;
         approval.hidden = false;
         dialog.close();
         resize();
@@ -470,6 +517,8 @@ const client = new Client(
     controls(false);
     pending = "";
     approval.hidden = true;
+    reference.hidden = true;
+    renderPlan([]);
     resize();
     el("#state").textContent = "OFFLINE";
     ticker.reset("offline", (!backendWasOnline && startupMessage) || "Reconnecting to backend");
@@ -513,8 +562,14 @@ for (const [id, approved] of [
       emailInput.value = "";
       renderGuests();
     }
+    const steps = chosenSteps();
+    if (approved && planSteps.length && !steps.length) {
+      el("#summary").textContent = "Keep at least one step, or choose Cancel.";
+      return;
+    }
     client.send("confirm_action", { action_id: actionId, approved,
-      ...(approved && !guestEditor.hidden ? {attendees: [...guests]} : {}) });
+      ...(approved && !guestEditor.hidden ? {attendees: [...guests]} : {}),
+      ...(approved && planSteps.length ? {steps, stepwise: stepwise.checked} : {}) });
   };
 }
 if (isTauri()) {
@@ -528,6 +583,7 @@ if (isTauri()) {
       if (audio) floorCommand("take_floor"); else client.send("trigger_listen");
     }
     if (payload === "mute") client.send("toggle_mute");
+    if (payload === "pause") privacy.togglePause();
   });
 }
 controls(false);

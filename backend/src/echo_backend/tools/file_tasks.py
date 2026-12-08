@@ -2,6 +2,7 @@ import asyncio
 import os
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import date, datetime
 from functools import partial
 from pathlib import Path
@@ -109,6 +110,8 @@ class FileTasks:
         self.cards = cards
         self.journal = directory / "file-moves.db"
         self.ledger = MoveLedger(self.journal)
+        # Set by the undo journal so approved moves join the universal "undo that" history.
+        self.on_applied: Callable[[str, int], None] | None = None
 
     async def find_files(
         self, name: str = "", folder: Folder = "Downloads", extension: str = "", day: str = ""
@@ -167,6 +170,8 @@ class FileTasks:
             count = await asyncio.to_thread(advance, self.ledger, batch, digest, approve=True)
             if count:
                 self.offer_undo(batch)
+                if self.on_applied:
+                    self.on_applied(batch, count)
             return f"Moved {count} of {len(moves)} files. Receipt {batch}."
 
         body = "\n".join(f"{Path(m.src).name} → {Path(m.dst).relative_to(root)}" for m in moves)

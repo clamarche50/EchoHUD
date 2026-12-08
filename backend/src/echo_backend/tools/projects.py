@@ -28,7 +28,7 @@ from echo_backend.foreground import action_id, check_effect
 from echo_backend.tools.cards import Cards, copy_text
 from echo_backend.tools.desktop import Desktop
 from echo_backend.tools.file_tasks import open_item
-from echo_backend.tools.jobs import Jobs, process_started
+from echo_backend.tools.jobs import Jobs, current_job, process_started, processes_escaped
 from echo_backend.tools.policy import GIT_EXCLUSIONS, SENSITIVE, check_command
 
 command_progress: ContextVar[Callable[[str], None] | None] = ContextVar(
@@ -43,6 +43,45 @@ def scrub_output(text: str) -> str:
     return re.sub(
         r"(?i)((?:api[_-]?key|token|password|secret)\s*[:=]\s*)\S+", r"\1[redacted]", text
     )
+
+
+DESCENDANT_POLL_SEC = 0.25
+
+
+def remember_descendants(root: psutil.Process, seen: dict[int, tuple[float, str]]) -> None:
+    for child in root.children(recursive=True):
+        with suppress(psutil.Error):
+            seen.setdefault(child.pid, (child.create_time(), child.name()))
+
+
+async def watch_descendants(pid: int, seen: dict[int, tuple[float, str]]) -> None:
+    """Sample a running command's process tree until the command itself exits.
+
+    Sampling can miss an intermediate process that forks a daemon and exits within one poll;
+    cancelled jobs therefore always say that detached effects need review.
+    """
+    with suppress(psutil.Error):
+        root = psutil.Process(pid)
+        while True:
+            remember_descendants(root, seen)
+            await asyncio.sleep(DESCENDANT_POLL_SEC)
+
+
+def survivors(seen: dict[int, tuple[float, str]]) -> list[str]:
+    """Descendants still alive after cleanup, matched by PID and creation time."""
+    candidates: list[psutil.Process] = []
+    for pid, (created, _) in seen.items():
+        with suppress(psutil.Error):
+            process = psutil.Process(pid)
+            if process.create_time() == created:
+                candidates.append(process)
+    _, alive = psutil.wait_procs(candidates, timeout=1)
+    remaining: list[str] = []
+    for process in alive:
+        with suppress(psutil.Error):
+            if process.status() != psutil.STATUS_ZOMBIE:
+                remaining.append(f"{seen[process.pid][1]} (PID {process.pid})")
+    return sorted(remaining)
 
 
 async def capture(
@@ -91,6 +130,9 @@ async def capture(
     else:
         with suppress(psutil.NoSuchProcess):
             process_started(proc.pid)
+    # Background jobs remember their descendants so one that escapes cleanup is reported.
+    seen: dict[int, tuple[float, str]] = {}
+    sampler = asyncio.create_task(watch_descendants(proc.pid, seen)) if current_job.get() else None
     assert proc.stdout is not None
     head, tail = bytearray(), bytearray()
     total = 0
@@ -119,13 +161,23 @@ async def capture(
             if progress and final_line:
                 progress(scrub_output(final_line)[:160])
     finally:
+        if sampler is not None:
+            sampler.cancel()
+            await asyncio.gather(sampler, return_exceptions=True)
+            with suppress(psutil.Error):
+                remember_descendants(psutil.Process(proc.pid), seen)
         if job is not None:
-            job.Close()
-        elif sys.platform != "win32" and proc.returncode is None:
-            with suppress(ProcessLookupError):
+            job.Close()  # Kills every process still in the job, after a normal exit too.
+        elif sys.platform != "win32":
+            # The session's group outlives its leader while members remain, so background
+            # children of a finished command are swept as well; POSIX does not reuse a PID
+            # that is still a live process group ID.
+            with suppress(ProcessLookupError, PermissionError):
                 os.killpg(proc.pid, signal.SIGKILL)
         if proc.returncode is None:
             await proc.wait()
+        if seen:
+            processes_escaped(await asyncio.to_thread(survivors, seen))
     omitted = total - len(head) - len(tail)
     gap = f"\n[… {omitted} bytes omitted …]\n".encode() if omitted else b""
     return code, (head + gap + tail).decode(errors="replace").strip()

@@ -27,8 +27,22 @@ export type AudioControls = {
   playback?: "quiet" | "playing" | "stopped";
   source_label?: string;
 };
+export type PlanStep = {
+  index: number; tool: string; summary: string; risk: "safe" | "confirm"; undoable: boolean;
+};
+export type ReferenceKind = "selection" | "card" | "pointer" | "clipboard" | "window";
+export type ReferenceEvent = {type: "reference"; kind: ReferenceKind; label: string};
+export type FactItem = {fact_id: string; text: string; source: string; created: number};
+export type PrivacyStatus = {
+  type: "privacy"; paused: boolean; recall: boolean; recall_days: number; moments: boolean;
+  suggest_facts: boolean; follow_up: boolean; owner_lock: boolean; enrolled: boolean;
+  enrolling: boolean; enrolment_script: string; facts: FactItem[]; routines: string[];
+  detail: string;
+};
 export type ServerEvent =
   | AgentState
+  | ReferenceEvent
+  | PrivacyStatus
   | AudioControls
   | WorkspaceSnapshot
   | {type: "workspace_ack"; command_id: string; accepted: boolean; detail: string}
@@ -61,6 +75,8 @@ export type ServerEvent =
       tool_name: string;
       summary: string;
       attendees?: string[] | null;
+      steps?: PlanStep[] | null;
+      voice_lock?: boolean;
     };
 export type Contact = {name: string; email: string};
 export type CardEvent = {
@@ -91,7 +107,10 @@ type Action =
   | "meeting_guests"
   | "card_choice"
   | "confirm_action"
-  | "update_config";
+  | "update_config"
+  | "privacy"
+  | "memory"
+  | "voice_enrollment";
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -106,9 +125,32 @@ function isBookmark(value: unknown): boolean {
     && Array.isArray(draft.resources) && draft.resources.every((s:unknown) => typeof s === "string"));
 }
 
+const referenceKinds: readonly string[] = ["selection", "card", "pointer", "clipboard", "window"];
+
+function isPlanStep(value: unknown): boolean {
+  return object(value) && Number.isSafeInteger(value.index) && typeof value.tool === "string"
+    && typeof value.summary === "string" && (value.risk === "safe" || value.risk === "confirm")
+    && typeof value.undoable === "boolean";
+}
+
+function isFact(value: unknown): boolean {
+  return object(value) && typeof value.fact_id === "string" && typeof value.text === "string"
+    && typeof value.source === "string" && typeof value.created === "number";
+}
+
 export function isEvent(value: unknown): value is ServerEvent {
   if (!object(value)) return false;
   switch (value.type) {
+    case "reference":
+      return typeof value.kind === "string" && referenceKinds.includes(value.kind)
+        && typeof value.label === "string";
+    case "privacy":
+      return [value.paused, value.recall, value.moments, value.suggest_facts, value.follow_up,
+        value.owner_lock, value.enrolled, value.enrolling].every(v => typeof v === "boolean")
+        && Number.isSafeInteger(value.recall_days) && typeof value.enrolment_script === "string"
+        && typeof value.detail === "string"
+        && Array.isArray(value.facts) && value.facts.every(isFact)
+        && Array.isArray(value.routines) && value.routines.every((r: unknown) => typeof r === "string");
     case "workspace_ack":
       return typeof value.command_id === "string" && typeof value.accepted === "boolean"
         && typeof value.detail === "string";
@@ -176,6 +218,8 @@ export function isEvent(value: unknown): value is ServerEvent {
         typeof value.action_id === "string" &&
         typeof value.tool_name === "string" &&
         (value.attendees == null || (Array.isArray(value.attendees) && value.attendees.every((a: unknown) => typeof a === "string"))) &&
+        (value.steps == null || (Array.isArray(value.steps) && value.steps.every(isPlanStep))) &&
+        (value.voice_lock === undefined || typeof value.voice_lock === "boolean") &&
         typeof value.summary === "string"
       );
     case "activity": {

@@ -34,6 +34,14 @@ def process_started(pid: int) -> None:
             )
 
 
+def processes_escaped(described: list[str]) -> None:
+    """Record processes a command left running after its own cleanup (e.g. a `setsid` daemon)."""
+    active = current_job.get()
+    if active and described:
+        jobs, key = active
+        jobs.detached[key] = described
+
+
 def inputs(root: Path, argv: list[str], database: Path) -> str:
     """Fingerprint Git inputs, untracked contents, command and process environment."""
     digest = hashlib.sha256()
@@ -88,6 +96,9 @@ class Jobs:
         self.db = data / "command-jobs.db"
         self.locks = locks
         self.live: dict[str, asyncio.Task[str]] = {}
+        self.detached: dict[str, list[str]] = {}
+        # Notified when a background command fails (for the "Explain failure" Moment).
+        self.on_failed: Callable[[Path, list[str], str], None] | None = None
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -177,11 +188,18 @@ class Jobs:
             except (OSError, ValueError, TimeoutError) as exc:
                 summary = f"Command ended without a verified exit ({type(exc).__name__})."
             finally:
+                if escaped := self.detached.pop(key, None):
+                    summary += (
+                        f" Still running outside EchoHUD's control: {', '.join(escaped)}."
+                        " Review or stop them yourself."
+                    )
                 with self.connection() as db:
                     db.execute(
                         "UPDATE jobs SET state=?,identity=?,summary=?,output=? WHERE id=?",
                         (state, signature, summary, output, key),
                     )
+                if state == "failed" and self.on_failed:
+                    self.on_failed(root, argv, output)
             return self.receipt(key)
 
         task = asyncio.create_task(worker())

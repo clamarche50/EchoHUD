@@ -57,3 +57,22 @@ test("negotiation survives reconnect and an older backend never receives new com
   assert.equal(client.send("card_choice",{card_id:"old",choice:"Close",text:""}),true);
   assert.equal(sockets[1].sent[0].action,"card_choice");
 });
+
+test("next-generation events mirror the backend wire format", () => {
+  const reference = {type:"reference", kind:"window", label:"the active window"};
+  assert.equal(isEvent(reference), true);
+  assert.equal(isEvent({...reference, kind:"screen"}), false);
+  const privacy = {type:"privacy", paused:false, recall:false, recall_days:7, moments:true,
+    suggest_facts:true, follow_up:true, owner_lock:false, enrolled:false, enrolling:false,
+    enrolment_script:"", facts:[{fact_id:"f1", text:"Dana is my manager", source:"typed", created:1.5}],
+    routines:["Start my day"], detail:""};
+  assert.equal(isEvent(privacy), true);
+  assert.equal(isEvent({...privacy, facts:[{fact_id:"f1"}]}), false);
+  assert.equal(isEvent({...privacy, recall_days:"7"}), false);
+  const plan = {type:"confirmation_request", risk:"confirm", parameters:{}, action_id:"a",
+    tool_name:"plan", summary:"s", attendees:null, voice_lock:true,
+    steps:[{index:0, tool:"set_timer", summary:"Set a timer", risk:"safe", undoable:true}]};
+  assert.equal(isEvent(plan), true);
+  assert.equal(isEvent({...plan, steps:[{index:0, tool:"set_timer"}]}), false);
+  assert.equal(isEvent({...plan, steps:undefined, voice_lock:undefined}), true);
+});

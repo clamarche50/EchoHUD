@@ -348,3 +348,39 @@ output {
 #guest-form input, .guest-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #guest-list, #contact-list { max-height: 100px; overflow-y: auto; }
 #contact-search { margin-top: 6px; }
+
+#privacy, #memory {
+  border: 1px solid #36464c;
+  border-radius: 7px;
+  margin: 12px 0;
+  padding: 8px;
+}
+#privacy.paused legend::after { content: " · paused"; color: #f0c674; }
+#privacy button, #memory button { margin: 3px 4px 3px 0; }
+label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+label.check input { display: inline; width: auto; margin: 0; }
+#enrolment-script { white-space: pre-wrap; border-left: 2px solid #8de3c9; padding-left: 8px; }
+#privacy-status:empty { display: none; }
+#fact-list, #routine-list, #plan-steps { list-style: none; padding: 0; margin: 6px 0; }
+#fact-list li, #routine-list li, .row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#fact-list input, .row input { flex: 1; min-width: 0; margin: 0; }
+#routine-list span { flex: 1; font-size: 12px; overflow-wrap: anywhere; }
+#memory h3 { font-size: 12px; margin: 10px 0 0; }
+#plan-steps li { justify-content: flex-start; font: 12px/1.5 inherit; }
+#plan-steps label { display: flex; gap: 8px; margin: 3px 0; align-items: flex-start; }
+#plan-steps input { display: inline; width: auto; margin-top: 3px; }
+#plan-steps small { color: #f0c674; }
+#voice-lock-note { color: #92a6aa; font-size: 11px; }
+.chip {
+  display: inline-block;
+  font-size: 11px;
+  color: #132821;
+  background: #9be5cb;
+  border-radius: 999px;
+  padding: 1px 9px;
+  margin-bottom: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

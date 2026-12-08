@@ -49,6 +49,11 @@ class Notes:
                 db.execute("INSERT INTO note_receipts VALUES (?,?)", (key, row.lastrowid))
             return f"Saved note {row.lastrowid}"
 
+    def delete_note(self, rowid: int) -> bool:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            check_effect()
+            return db.execute("DELETE FROM notes WHERE rowid=?", (rowid,)).rowcount > 0
+
     def search_notes(self, phrase: str) -> str:
         """Find notes containing the given words as a phrase."""
         query = '"' + phrase.replace('"', '""') + '"'

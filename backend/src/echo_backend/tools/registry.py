@@ -20,6 +20,8 @@ from echo_backend.tools.file_tasks import DOCUMENTS
 from echo_backend.tools.groceries import GroceryRequest, grocery_deals
 from echo_backend.tools.groceries import preview as grocery_preview
 from echo_backend.tools.policy import Risk, call_risk
+from echo_backend.tools.reversals import Reversals
+from echo_backend.tools.undo import Reversal
 from echo_backend.tools.weather import weather_forecast
 from echo_backend.tools.web_lookup import web_search
 from echo_backend.tools.workbench import Workbench
@@ -30,6 +32,7 @@ class Entry:
     tool: BaseTool
     requires_confirmation: bool
     preview: Callable[[Mapping[str, object]], str | None | Awaitable[str]] | None = None
+    undo: Reversal | None = None
 
     def risk(self, args: Mapping[str, object]) -> Risk:
         return call_risk(self.tool.name, args, self.requires_confirmation)
@@ -68,8 +71,19 @@ ALIASES = {
 }
 
 
-def select_tools(prompt: str, registry: dict[str, Entry]) -> list[BaseTool]:
-    """Rank by inverse document frequency with extra weight for names and synonyms."""
+def tool_document(name: str, tool: BaseTool) -> str:
+    """The text a tool is embedded from for semantic routing."""
+    return f"{name.replace('_', ' ')}. {ALIASES.get(name, '')} {tool.description}"[:1200]
+
+
+def select_tools(
+    prompt: str, registry: dict[str, Entry], similarity: Mapping[str, float] | None = None
+) -> list[BaseTool]:
+    """Rank by inverse document frequency with extra weight for names and synonyms.
+
+    With `similarity` (cosine scores from a local embedding model) the ranking blends both
+    signals, so tools added by MCP servers or routines route well without hand-written aliases.
+    """
 
     def words(text: str) -> set[str]:
         return set(re.findall(r"[^\W_]+", text.casefold())) - {
@@ -103,7 +117,21 @@ def select_tools(prompt: str, registry: dict[str, Entry]) -> list[BaseTool]:
         for k in ("active_window_title", "capture_screen_context", "ask_clarification")
         if k in registry
     ]
-    ranked = sorted((k for k in registry if k not in core), key=score, reverse=True)
+    candidates = [k for k in registry if k not in core]
+    lexical = {k: score(k) for k in candidates}
+    if similarity:
+        top = max(lexical.values(), default=0.0) or 1.0
+        known = [similarity[k] for k in candidates if k in similarity]
+        low, high = (min(known), max(known)) if known else (0.0, 1.0)
+        spread = high - low or 1.0
+
+        def blended(k: str) -> float:
+            semantic = (similarity.get(k, low) - low) / spread
+            return 0.6 * lexical[k] / top + 0.4 * semantic
+
+        ranked = sorted(candidates, key=blended, reverse=True)
+    else:
+        ranked = sorted(candidates, key=lexical.__getitem__, reverse=True)
     return [registry[k].tool for k in [*core, *ranked[:6]]]
 
 
@@ -115,7 +143,11 @@ class MCPServer(BaseModel):
 
 
 async def build_registry(
-    notes: Notes, timers: system_tools.Timers, config: Path, workbench: Workbench | None = None
+    notes: Notes,
+    timers: system_tools.Timers,
+    config: Path,
+    workbench: Workbench | None = None,
+    reversals: Reversals | None = None,
 ) -> dict[str, Entry]:
     entries: dict[str, Entry] = {}
 
@@ -126,7 +158,8 @@ async def build_registry(
     ) -> None:
         if tool.name in entries:
             raise ValueError(f"Duplicate tool name: {tool.name}")
-        entries[tool.name] = Entry(tool, confirm, preview)
+        undo = reversals.for_tool(tool.name) if reversals else None
+        entries[tool.name] = Entry(tool, confirm, preview, undo)
 
     sync: list[tuple[Callable[..., str], bool]] = [
         (open_chrome, True),

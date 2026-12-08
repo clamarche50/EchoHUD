@@ -49,3 +49,17 @@ agent:
     Keep spoken responses brief, natural, and free of markdown formatting
     unless the user asks for detailed technical output.
   confirm_destructive_tools: true
+  # Local Ollama embedding model for remembered facts and Recall search.
+  # Leave empty to use keyword matching only.
+  embedding_model: "embeddinggemma"
+  # Also blend embeddings into tool routing. Off by default: it scored lower than keyword
+  # routing on the frozen release sequences with the default model.
+  embedding_routing: false
+  # Show compound requests ("open X, then Y") as one plan card with per-step approval.
+  plan_cards: true
+
+voice:
+  # Only the enrolled owner's voice can approve actions (record your voice under Settings > Privacy).
+  owner_lock: false
+  owner_threshold: 0.45  # Raise to be stricter; a rejected approval falls back to clicking Approve
+  follow_up_sec: 6.0     # Listen this long after a spoken reply without the wake word; 0 disables

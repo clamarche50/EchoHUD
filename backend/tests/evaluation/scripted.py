@@ -48,13 +48,10 @@ def scripted(prompt: str) -> Scripted:
         calls = [("capture_screen_context", {"question": prompt})]
     elif "error" in p:
         answer = "E417 checksum mismatch."
-    messages = (
-        [
-            AIMessage(
-                content="", tool_calls=[{"name": n, "args": a, "id": uuid4().hex} for n, a in calls]
-            )
-        ]
-        if calls
-        else []
-    )
+    # One call per response: a plan card asks the model for each step in order, and the
+    # step-by-step loop consumes the same sequence.
+    messages = [
+        AIMessage(content="", tool_calls=[{"name": n, "args": a, "id": uuid4().hex}])
+        for n, a in calls
+    ]
     return Scripted(responses=[*messages, AIMessage(content=answer)])

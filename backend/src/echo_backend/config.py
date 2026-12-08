@@ -39,6 +39,14 @@ class WakeWord(Section):
     silence_hangover_sec: float = Field(default=1.2, gt=0, le=15)
 
 
+class Voice(Section):
+    # Only the enrolled owner's voice can approve risky actions; others can still ask.
+    owner_lock: bool = False
+    owner_threshold: float = Field(default=0.45, gt=0, lt=1)
+    # After a spoken reply, listen this long for a follow-up without the wake word. 0 disables.
+    follow_up_sec: float = Field(default=6.0, ge=0, le=15)
+
+
 class Speech(Section):
     stt_model: str = "large-v3-turbo"
     stt_language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
@@ -70,6 +78,15 @@ class Agent(Section):
     ollama_base_url: str = "http://127.0.0.1:11434"
     allow_remote_inference: bool = False
     llm_model: str = Field(default=DEFAULT_LLM_MODEL, min_length=1)
+    # Local Ollama embedding model for tool routing, memory facts and Recall. Empty disables
+    # semantic search; EchoHUD then falls back to lexical matching.
+    embedding_model: str = "embeddinggemma"
+    # Blend embeddings into tool routing too. Off by default: with qwen3.5:2b the 100 frozen
+    # release sequences scored 99/100 keyword-only and 96/100 with embeddinggemma, which
+    # promoted look-alike tools (docs/IMPLEMENTATION_LOG.md, December 8, 2026).
+    embedding_routing: bool = False
+    # Compound requests become one plan card with per-step undo.
+    plan_cards: bool = True
     temperature: float = Field(default=0.3, ge=0, le=2)
     system_prompt: str = "You are EchoHUD, a local voice assistant. Keep spoken responses brief."
     confirm_destructive_tools: Literal[True] = True
@@ -94,6 +111,7 @@ class Config(BaseSettings):
     audio: Audio = Field(default_factory=Audio)
     wake_word: WakeWord = Field(default_factory=WakeWord)
     speech: Speech = Field(default_factory=Speech)
+    voice: Voice = Field(default_factory=Voice)
     agent: Agent = Field(default_factory=Agent)
     projects: dict[str, Project] = Field(default_factory=dict)
 

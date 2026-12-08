@@ -117,7 +117,7 @@ Paper searches send the topic to arXiv and, if its API is unavailable, to DataCi
 
 After a search, try “Tell me more about the first paper.” EchoHUD fetches the paper’s abstract and authors. You can also give it a title from the results, an arXiv ID or an abstract link. Opening a paper in Chrome asks for approval.
 
-Searches, screen questions, Git inspection and media keys can run immediately. For a command, commit, calendar change or external MCP tool, the HUD shows the proposed action. Choose **Approve** or **Cancel**, or say “yes”, “confirm”, “do it”, “no”, “cancel” or “stop”. Approval applies to one invocation. Requests expire after 90 seconds, or ten minutes when selecting meeting guests. Recognized destructive commands and credential-file requests are blocked before approval.
+Searches, screen questions, Git inspection and media keys can run immediately. For a command, commit, calendar change or external MCP tool, the HUD shows the proposed action. Choose **Approve** or **Cancel**, or say “yes”, “yes, confirm”, “do it”, “no”, “cancel” or “stop”. With the voice lock on, only your enrolled voice can approve by speaking; anyone can cancel. Approval applies to one invocation. Requests expire after 90 seconds, or ten minutes when selecting meeting guests. Recognized destructive commands and credential-file requests are blocked before approval.
 
 - **Scripts** belong in the `scripts` subdirectory of the per-user configuration directory. The operator installs each script there. A local Docker engine in Linux container mode runs the selected file read-only, without network access, and with a temporary scratch directory. Pre-pull `python:3.12-alpine` for Python, `alpine:3.22` for shell, or `mcr.microsoft.com/powershell:7.4-debian-12` for PowerShell. Script execution has a 60-second timeout.
 - **Calendar** defaults to `calendar.ics` in the application data directory. Set `ECHOHUD_ICS_FILE` to another local file, or set `ECHOHUD_CALDAV_URL` to a calendar collection URL. Basic authentication uses `ECHOHUD_CALDAV_USER` and `ECHOHUD_CALDAV_PASSWORD` from the backend process environment. Use HTTPS for a remote calendar.
@@ -203,6 +203,26 @@ Open the workspace drawer and expand **Documents and routines**. Select up to ei
 - **Watch selected files** creates an expiring watch while this task is active. Changes appear in a card. Check **Announce watch updates when EchoHUD is idle** for a short voice notification. The card records the last check after downtime.
 - **Show action receipts** displays document exports, file-move outcomes and registered project jobs. Review a file before retrying a partial move or undoing it. Cancel background jobs by job ID.
 - **Edit task speech vocabulary** saves spellings used during multilingual dictation. Choose the multilingual recognizer in Settings for French speech. The optional `speech.tts_french_voice` setting selects the French Kokoro voice.
+
+## Undo, “this”, memory and voice routines
+
+- **Undo.** Say “undo that” or “annule ça” to reverse the last request: clipboard writes, notes, timers, reminders, media keys, minimized windows, restored layouts, organized files and a just-made commit (`git reset --soft`, only if nothing else was committed). EchoHUD lists what it will reverse and asks first. Actions stay undoable for 24 hours.
+- **Plan cards.** “Open the Website project, then restore my Writing layout and start a 25 minute timer” appears as one checklist. Untick steps to skip them, or tick **Ask before each step**. Steps marked *needs approval* or *not undoable* say so up front.
+- **“This.”** “Translate this”, “summarize this” or “what's this error?” use, in order: your selected text, a HUD result shown in the last two minutes, the screen around your mouse pointer, what you copied, then the active window's title. The HUD shows **Using: …** so you can see what was read.
+- **Memory.** “Remember that the staging server is blue-7” stores a fact; “what do you remember about me?” lists them; “forget that …” removes them. When you mention something durable in passing (“Dana is my manager”), a **Remember this?** card asks first. Up to five relevant facts are given to the model with each request. Edit or delete them under **Settings → Memory**.
+- **Voice routines.** After a request, say “save that as Start my day”. Edit the card: add `{project=Website}` placeholders, alternative phrases separated by `|`, or a trigger such as `time 08:30`, `app Teams.exe`, `monitors 2` or `wifi Office`. Saying the phrase (“start my day with project Blog”) or a trigger shows the plan card; nothing runs until you approve. Routines are stored as `routines.yaml` in the configuration directory.
+- **Follow-up.** After a spoken reply, EchoHUD listens for about six seconds without the wake word (`voice.follow_up_sec`).
+
+### Privacy
+
+**Settings → Privacy** has one switch per feature and **Pause everything** (also in the tray menu), which stops all background sampling, follow-up listening, Recall, Moments and routine triggers.
+
+- **Desktop Recall** (off by default) keeps an encrypted history of focused window titles for up to 7 days (configurable), so you can ask “what was the PDF I read Tuesday afternoon?”. Password managers, private browsing and sign-in windows are never recorded. The key lives in the OS keyring; **Delete Recall history** removes the rows and the key. Recall stores titles, not screenshots or text.
+- **Moments** are occasional cards (at most three an hour): a meeting about to start with matching notes, a failed project check, “where was I?” after a long break, or low battery before a meeting. **Less like this** halves how often each kind appears.
+- **Voice lock.** Choose **Record my voice**, read the text shown for about 20 seconds, then turn on the lock. The voice print is stored in the OS keyring. A rejected spoken approval falls back to the **Approve** button.
+- **Delete all assistant data** removes Recall history, remembered facts, the undo journal and the voice print.
+
+Memory and Recall search use the local Ollama embedding model `agent.embedding_model` (default `embeddinggemma`, pulled by the installer). Without it EchoHUD falls back to keyword matching. Tool routing stays keyword-based unless you set `agent.embedding_routing: true`. With the default chat model, embeddings made tool choice slightly worse on the frozen evaluation.
 
 ## Connect Google Calendar or Outlook
 

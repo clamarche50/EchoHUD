@@ -33,6 +33,7 @@
         </button>
       </section>
       <section id="trace" hidden aria-label="Recent steps">
+        <span id="reference" class="chip" role="status" hidden></span>
         <h2 id="transcript-heading">Response</h2>
         <p id="transcript" tabindex="0"></p>
         <button id="cancel-task" hidden>Cancel task</button>
@@ -104,6 +105,11 @@
       <section id="approval" hidden>
         <h2>Approve action?</h2>
         <p id="summary"></p>
+        <div id="plan" hidden>
+          <ol id="plan-steps" aria-label="Plan steps"></ol>
+          <label class="check"><input type="checkbox" id="plan-stepwise"> Ask before each step</label>
+        </div>
+        <p id="voice-lock-note" hidden>Voice lock is on: only your voice can approve by saying “yes, confirm”.</p>
         <div id="meeting-guests" hidden>
           <h2>Invitees</h2>
           <div id="guest-list"></div>
@@ -160,6 +166,41 @@
           <button type="button" id="google">Connect Google Calendar</button>
           <button type="button" id="outlook">Connect Outlook</button>
           <p role="status" id="calendar-status"></p>
+        </fieldset>
+        <fieldset id="privacy" class="panel">
+          <legend>Privacy</legend>
+          <button type="button" id="pause-all">Pause everything</button>
+          <label class="check"><input type="checkbox" id="privacy-follow_up"> Keep listening briefly after a spoken reply</label>
+          <label class="check"><input type="checkbox" id="privacy-moments"> Moments: helpful cards, at most 3 an hour</label>
+          <label class="check"><input type="checkbox" id="privacy-recall"> Desktop Recall: encrypted history of window titles</label>
+          <label for="privacy-recall_days">Keep Recall history for
+            <select id="privacy-recall_days">
+              <option value="1">1 day</option><option value="3">3 days</option>
+              <option value="7" selected>7 days</option><option value="14">14 days</option>
+              <option value="30">30 days</option>
+            </select>
+          </label>
+          <button type="button" id="delete-recall">Delete Recall history</button>
+          <label class="check"><input type="checkbox" id="privacy-owner_lock"> Voice lock: only my voice approves actions</label>
+          <p id="enrolment-script" hidden></p>
+          <button type="button" id="enrol">Record my voice</button>
+          <button type="button" id="forget-voice" hidden>Delete voice print</button>
+          <button type="button" id="delete-all">Delete all assistant data</button>
+          <p role="status" id="privacy-status"></p>
+        </fieldset>
+        <fieldset id="memory" class="panel">
+          <legend>Memory</legend>
+          <label class="check"><input type="checkbox" id="privacy-suggest_facts"> Offer to remember facts I mention</label>
+          <ul id="fact-list" aria-label="Remembered facts"></ul>
+          <p id="fact-empty">Nothing remembered yet. Say “remember that …”.</p>
+          <div class="row">
+            <input id="fact-new" maxlength="300" placeholder="Something to remember" aria-label="New fact">
+            <button type="button" id="fact-add">Remember</button>
+          </div>
+          <button type="button" id="forget-all">Forget all facts</button>
+          <h3>Voice routines</h3>
+          <ul id="routine-list" aria-label="Voice routines"></ul>
+          <p id="routine-empty">No routines. After a request, say “save that as Start my day”.</p>
         </fieldset>
         <footer>
           <button type="button" id="mute">Mute microphone</button

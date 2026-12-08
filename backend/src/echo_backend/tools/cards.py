@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from time import time
 from uuid import uuid4
 
 from echo_backend.foreground import Generation, check_effect, foreground
@@ -16,6 +17,12 @@ class Cards:
         self.events: dict[str, CardEvent] = {}
         self.actions: dict[str, dict[str, Choice]] = {}
         self.owners: dict[str, Generation] = {}
+        self.shown_at: dict[str, float] = {}
+
+    def latest(self) -> CardEvent | None:
+        """The most recently shown result card, for resolving "this"."""
+        visible = [k for k in self.shown_at if k in self.events and not self.events[k].transient]
+        return self.events[max(visible, key=self.shown_at.__getitem__)] if visible else None
 
     def restore(self, cards: list[CardEvent]) -> None:
         self.events.clear()
@@ -62,6 +69,7 @@ class Cards:
             bookmark_id=bookmark_id,
         )
         self.events[key], self.actions[key] = event, actions
+        self.shown_at[key] = time()
         if actions and (owner := foreground.get()):
             self.owners[key] = owner
         self.publish(event)
@@ -70,6 +78,7 @@ class Cards:
     def dismiss(self, key: str) -> None:
         self.actions.pop(key, None)
         self.owners.pop(key, None)
+        self.shown_at.pop(key, None)
         if self.events.pop(key, None):
             self.publish(CardEvent(card_id=key, removed=True))
 

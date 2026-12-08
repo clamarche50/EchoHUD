@@ -16,7 +16,7 @@ from uuid import uuid4
 import httpx
 from langsmith import Client, get_current_run_tree, tracing_context
 
-from echo_backend.config import DEFAULT_LLM_MODEL
+from echo_backend.config import DEFAULT_LLM_MODEL, Agent
 
 from .dataset import RELEASE_SHA, RESERVED_SHA, SHA, WORKSPACE, frozen, release_sequences, sync
 from .evaluators import feedback, scores
@@ -27,7 +27,7 @@ def git(*args):
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
 
 
-def provenance(mode):
+def provenance(mode, embeddings=False):
     root = Path(git("rev-parse", "--show-toplevel").decode().strip())
     diff = hashlib.sha256(
         git("-C", str(root), "diff", "HEAD", "--binary", "--", ".", ":(exclude)docs/evaluations")
@@ -57,6 +57,10 @@ def provenance(mode):
                 "quantization": model["details"]["quantization_level"],
                 "warm_at_start": any(m["name"] == model["name"] for m in loaded),
             }
+            if embeddings:
+                name = Agent().embedding_model
+                found = next(m for m in models if m["name"].split(":")[0] == name)
+                model_info["embedding"] = {"name": found["name"], "digest": found["digest"]}
     return {
         "model_info": model_info,
         "fixture_version": "studio-1.1",
@@ -73,6 +77,7 @@ def provenance(mode):
             k: version(k) for k in ["langsmith", "langgraph", "langchain-core", "langchain-ollama"]
         },
         "model": DEFAULT_LLM_MODEL,
+        "tool_routing": "idf+embeddings" if embeddings else "idf",
         "temperature": 0.3,
         "adaptive_thinking": True,
         "repetitions": 1,
@@ -89,7 +94,7 @@ async def run(args):
     selected = [r for r in rows if not args.case or r["inputs"]["case_id"] == args.case]
     if not selected:
         raise ValueError("Unknown case")
-    metadata = provenance(args.mode)
+    metadata = provenance(args.mode, args.embeddings)
     metadata.update(
         repetitions=args.repetitions,
         dataset_sha256=RELEASE_SHA if args.release else RESERVED_SHA if args.reserved else SHA,
@@ -115,7 +120,9 @@ async def run(args):
             ids = {r["inputs"]["case_id"] for r in selected}
 
             async def target(inputs):
-                return await episode(inputs, "ollama", parent=get_current_run_tree())
+                return await episode(
+                    inputs, "ollama", parent=get_current_run_tree(), embeddings=args.embeddings
+                )
 
             results = await client.aevaluate(
                 target,
@@ -152,7 +159,7 @@ async def run(args):
     else:
         with tracing_context(enabled=False, parent=False):
             for r in selected * args.repetitions:
-                value = await episode(r["inputs"], args.mode)
+                value = await episode(r["inputs"], args.mode, embeddings=args.embeddings)
                 report["rows"].append(
                     {
                         "id": value["case_id"],
@@ -181,5 +188,10 @@ if __name__ == "__main__":
     cli.add_argument("--reserved", action="store_true", help="Run the separate local holdout suite")
     cli.add_argument("--repetitions", type=int, choices=range(1, 11), default=1)
     cli.add_argument("--label", default="development")
+    cli.add_argument(
+        "--embeddings",
+        action="store_true",
+        help="Route tools with local embeddings (embedding_model) as well as keywords",
+    )
     cli.add_argument("--output", type=Path, default=Path("../docs/evaluations"))
     asyncio.run(run(cli.parse_args()))
